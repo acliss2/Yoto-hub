@@ -61,7 +61,7 @@ nav a[aria-current] i{background:#241628}
       <div class="screen"><canvas id="marquee" width="480" height="110"></canvas></div>
       <span class="knob"></span>
     </div>
-    <div class="brand"><h1>Yoto <span>family hub</span></h1><button id="out" type="button" class="hidden">Sign out</button></div>
+    <div class="brand"><h1>Yoto <span>family hub</span></h1><span class="row" style="gap:8px"><span class="mute small" id="ver">v Dec 21 · 3:25pm</span><button id="out" type="button" class="hidden">Sign out</button></span></div>
     <nav id="tabs" class="hidden">
       <a href="#portrait" style="--c:#4aa8ff"><i></i>Pixel art</a>
       <a href="#pod" style="--c:#34d39e"><i></i>Podcast card</a>
@@ -1374,7 +1374,7 @@ function buildSheet() {
 const homeScreenApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 // Print must be called straight from the tap, or Safari ignores it. Home Screen apps can't print at all, so they get the PDF instead.
 function printSheet() {
-  if (homeScreenApp()) return makePdf();
+  if (homeScreenApp()) return makePdf().catch(e => msg('lPrintMsg', 'PDF error: ' + (e?.message || e), true));
   buildSheet();
   try { window.print(); msg('lPrintMsg', 'If no print window opened, use “Save as PDF”, then Print from the share sheet.'); }
   catch { makePdf(); }
@@ -1383,18 +1383,27 @@ const loadScript = src => new Promise((res, rej) => { if ([...document.scripts].
 let pdfFile = null;
 async function makePdf() {
   // Second tap: hand the finished PDF to the share sheet (Print is in there). Sharing needs a fresh tap, so it can't happen after the slow part.
+  msg('lPrintMsg', 'Starting…');
   if (pdfFile && $('lPdf').dataset.ready) {
     const f = pdfFile;
-    try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    let why = 'This browser can’t share files.';
+    if (navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: f.name }); msg('lPrintMsg', ''); return; }
+      catch (e) { if (e.name === 'AbortError') { msg('lPrintMsg', ''); return; } why = `Sharing failed (${e.name}).`; }
+    }
+    // Fallback: a plain link the person taps themselves opens the PDF in iOS's viewer, which has Share → Print.
+    const url = URL.createObjectURL(f);
+    $('lPrintMsg').innerHTML = `${esc(why)} <a href="${url}" target="_blank" rel="noopener" style="color:inherit;font-weight:900">Open the PDF</a>, then use Share → Print.`;
     return;
   }
+  if (L.eps.length === 0) { msg('lPrintMsg', 'Plan a lesson first, then make its sheet.', true); return; }
   $('lPdf').disabled = true; $('lPrint').disabled = true;
-  msg('lPrintMsg', 'Making the PDF…');
+  msg('lPrintMsg', 'Making the PDF… (loading the PDF maker)');
   const sh = $('sheet');
   try {
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    msg('lPrintMsg', 'Making the PDF… (drawing the page)');
     buildSheet();
     Object.assign(sh.style, { display: 'block', position: 'fixed', left: '-10000px', top: '0', width: '720px', background: '#fff' });
     await Promise.all([...sh.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
@@ -1417,7 +1426,7 @@ async function makePdf() {
     pdfFile = new File([pdf.output('blob')], name + ' sheet.pdf', { type: 'application/pdf' });
     $('lPdf').dataset.ready = '1'; $('lPdf').textContent = 'Share / print PDF';
     msg('lPrintMsg', 'PDF ready. Tap “Share / print PDF”, then choose Print (or save it to Files).');
-  } catch (e) { msg('lPrintMsg', e.message || 'Couldn’t make the PDF.', true); }
+  } catch (e) { msg('lPrintMsg', 'Couldn’t make the PDF: ' + (e?.message || e?.name || String(e)), true); }
   finally { sh.removeAttribute('style'); $('lPdf').disabled = false; $('lPrint').disabled = false; }
 }
 // Any edit makes the next PDF fresh.
@@ -1461,7 +1470,10 @@ $('lRes').addEventListener('change', lessonCount);
 $('lUse').addEventListener('click', lessonUse);
 $('lGo').addEventListener('click', buildLesson);
 $('lPrint').addEventListener('click', printSheet);
-$('lPdf').addEventListener('click', makePdf);
+$('lPdf').addEventListener('click', () => makePdf().catch(e => msg('lPrintMsg', 'PDF error: ' + (e?.message || e), true)));
+const showErr = m => { if (location.hash === '#lesson' && $('lPrintMsg')) msg('lPrintMsg', 'Page error: ' + m, true); };
+addEventListener('error', e => showErr(e.message || 'unknown'));
+addEventListener('unhandledrejection', e => showErr(e.reason?.message || String(e.reason)));
 ['lQs', 'lAct', 'lName', 'lOutline'].forEach(id => $(id).addEventListener('input', stalePdf));
 $('lOutline').addEventListener('click', e => { if (e.target.closest('[data-mv],[data-rm],[data-ic]')) stalePdf(); });
 $('lTarget').addEventListener('change', () => { lArm = false; $('lGo').textContent = 'Build the lesson card'; });
