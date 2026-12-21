@@ -30,6 +30,8 @@ label{display:block;font-weight:800;margin:16px 0 6px}
 .status{min-height:24px;margin-top:12px;font-weight:700}
 .hidden{display:none!important}
 code{overflow-wrap:anywhere;background:var(--line);padding:2px 6px;border-radius:6px}
+#sheet{display:none}
+@media print{body>*:not(#sheet){display:none!important}#sheet{display:block!important}body{background:#fff!important;color:#000!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -64,6 +66,7 @@ nav a[aria-current] i{background:#241628}
       <a href="#portrait" style="--c:#4aa8ff"><i></i>Pixel art</a>
       <a href="#pod" style="--c:#34d39e"><i></i>Podcast card</a>
       <a href="#story" style="--c:#ffbe2e"><i></i>Story drop</a>
+      <a href="#lesson" style="--c:#ff8fc7"><i></i>Lesson builder</a>
       <a href="#log" style="--c:#ff6a45"><i></i>Listening log</a>
       <a href="#howto" style="--c:#c69bff"><i></i>How to</a>
     </nav>
@@ -261,6 +264,73 @@ main{padding:24px 0 60px}
     </div>
   </section>
 
+  <style>
+  .lrow{display:grid;grid-template-columns:minmax(0,1fr) 9em 6em;gap:10px;align-items:end}
+  @media(max-width:600px){.lrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lrow>:first-child{grid-column:1/-1}}
+  .outline{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+  .ol-ep{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--bg);border-radius:18px;padding:10px 12px}
+  .ol-ep b{display:block;line-height:1.2}
+  .ol-ep .tools{display:flex;gap:6px}
+  .ol-ep .tools button{min-height:36px;width:36px;padding:0;font-size:16px}
+  @media(max-width:600px){.ol-ep{grid-template-columns:44px minmax(0,1fr)}.ol-ep .tools{grid-column:2}}
+  .epi span{font-size:9px;letter-spacing:-.2px}
+  .ol-pr{border:2px dashed var(--line);border-radius:18px;padding:10px 12px;margin-left:22px}
+  .ol-pr.off{opacity:.55}
+  .ol-pr .hd{display:flex;gap:10px;align-items:center;font-weight:900}
+  .ol-pr .hd img{width:24px;height:24px}
+  .ol-pr .hd label{margin:0 0 0 auto;display:flex;gap:6px;align-items:center;font-size:14px}
+  .ol-pr textarea,#lAct,.lq textarea{width:100%;margin-top:8px;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;min-height:104px;resize:vertical}
+  .rec{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  .rec button{min-height:38px;padding:6px 16px}
+  .rec button.on{background:#e23b3b;color:#fff;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.6}}
+  .rec audio{height:36px;max-width:100%}
+  .lq{margin-top:14px}
+  .lib{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+  </style>
+  <section id="lesson" class="panel">
+    <div class="card" style="max-width:860px">
+      <h2>Lesson builder</h2>
+      <p class="mute">Pick a topic and the page finds short kids' podcast episodes about it. Record a quick “listen for…” before each one and a “let's talk” after, and it builds the card. Then print a matching activity sheet.</p>
+      <div class="lrow">
+        <div><label for="lTopic">Topic</label><input id="lTopic" type="text" placeholder="e.g. volcanoes, bees, the moon"></div>
+        <div><label for="lAge">Age</label><select id="lAge"><option value="3">2 to 4</option><option value="5" selected>4 to 6</option><option value="8">6 to 9</option></select></div>
+        <div><label for="lCount">Episodes</label><select id="lCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
+      </div>
+      <div class="row" style="margin-top:14px"><button id="lFind" type="button">Find episodes</button><span class="mute small" id="lAgeNote"></span></div>
+      <div class="eps hidden" id="lRes"></div>
+      <div class="row hidden" id="lUseRow"><button id="lUse" type="button">Plan the lesson with these</button><span class="mute" id="lPicked"></span></div>
+      <p class="status" id="lFindMsg" role="status"></p>
+    </div>
+
+    <div class="card hidden" id="lPlan" style="max-width:860px;margin-top:20px">
+      <h3>Lesson plan</h3>
+      <p class="mute small">Each prompt has a script to read. Tap Record, read it in your own voice, and tap Stop. Untick any prompt you want to skip. Recordings stay on this page until you build the card.</p>
+      <ol class="outline" id="lOutline"></ol>
+      <label for="lName">Card name</label>
+      <input id="lName" type="text">
+      <label for="lTarget">Where it goes</label>
+      <select id="lTarget"></select>
+      <label class="check"><input id="lOffline" type="checkbox" checked> Download episodes so they play without Wi-Fi</label>
+      <div class="row" style="margin-top:18px"><button id="lGo" type="button">Build the lesson card</button></div>
+      <p class="status" id="lMsg" role="status"></p>
+    </div>
+
+    <div class="card hidden" id="lSheetCard" style="max-width:860px;margin-top:20px">
+      <h3>Companion sheet</h3>
+      <p class="mute small">A one-page grayscale handout: each chapter's icon and title, talk-about questions, and an activity box. Edit anything, then print.</p>
+      <div id="lQs"></div>
+      <label for="lAct">Activity</label>
+      <textarea id="lAct"></textarea>
+      <div class="row" style="margin-top:16px"><button id="lPrint" type="button">Print sheet</button><button id="lSave" type="button" class="ghost">Save lesson</button><span class="mute small" id="lSaveMsg"></span></div>
+    </div>
+
+    <div class="card hidden" id="lLibBox" style="max-width:860px;margin-top:20px">
+      <h3>Saved lessons</h3>
+      <div id="lLib"></div>
+    </div>
+  </section>
+
   <section id="story" class="panel">
     <div class="card" style="max-width:720px">
       <h2>Story drop</h2>
@@ -405,6 +475,7 @@ const TABS = {
   log: ['#ff6a45', 'light-dark(#b3361a,#ff8a6e)', 'LISTENING']
 };
 let currentTab = null;
+TABS.lesson = ['#ff8fc7', 'light-dark(#b02a6e,#ffb3d9)', 'LESSON BUILDER'];
 TABS.howto = ['#c69bff', 'light-dark(#6a3fc0,#d8bfff)', 'HOW TO MAKE CARDS'];
 const signedIn = () => !!(clientId && store.get('yoto_tokens', null));
 function updateMarquee() {
@@ -532,7 +603,7 @@ function shelf(selId) {
     box.addEventListener('click', e => { const b = e.target.closest('.yc'); if (!b) return; sel.value = b.dataset.id; sel.dispatchEvent(new Event('change')); });
     sel.addEventListener('change', () => shelf(selId));
   }
-  const opts = [...sel.options].filter(o => o.value || selId === 'podTarget');
+  const opts = [...sel.options].filter(o => o.value || selId === 'podTarget' || selId === 'lTarget');
   if (!opts.length) { box.innerHTML = '<p class="mute">No Make Your Own cards yet.</p>'; return; }
   box.innerHTML = opts.map(o => { const c = cards.find(x => x.cardId === o.value); return `<button type="button" class="yc" data-id="${esc(o.value)}" aria-pressed="${sel.value === o.value}"><span class="art${o.value ? '' : ' new'}">${o.value ? '' : '+'}</span><span class="t">${esc(c?.title || (o.value ? o.text : 'New playlist'))}</span></button>`; }).join('');
   box.querySelectorAll('.yc').forEach(b => { if (b.dataset.id) { const c = cards.find(x => x.cardId === b.dataset.id); setArt(b.querySelector('.art'), covers[b.dataset.id], c?.title || '?'); } });
@@ -583,15 +654,15 @@ async function loadCards() {
   cards = (j.cards || []).sort((a, b) => (a.title || '').localeCompare(b.title || ''));
   cards.forEach(c => titles[c.cardId] = c.title);
   store.set('yoto_titles', titles);
-  for (const id of ['pCard', 'sCard', 'podTarget']) {
+  for (const id of ['pCard', 'sCard', 'podTarget', 'lTarget']) {
     const s = $(id); s.textContent = '';
-    if (id === 'podTarget') s.add(new Option('A new playlist (link it to a blank card in the Yoto app)', ''));
+    if (id === 'podTarget' || id === 'lTarget') s.add(new Option('A new playlist (link it to a blank card in the Yoto app)', ''));
     else if (!cards.length) s.add(new Option('No Make Your Own cards yet', ''));
-    cards.forEach(c => s.add(new Option(id === 'podTarget' ? 'Replace everything on: ' + (c.title || c.cardId) : (c.title || c.cardId), c.cardId)));
+    cards.forEach(c => s.add(new Option(id === 'podTarget' || id === 'lTarget' ? 'Replace everything on: ' + (c.title || c.cardId) : (c.title || c.cardId), c.cardId)));
   }
   cards.forEach(c => { const u = c.metadata?.cover?.imageL; if (u) covers[c.cardId] = u; });
   store.set('yoto_covers', covers);
-  ['pCard', 'sCard', 'podTarget'].forEach(shelf);
+  ['pCard', 'sCard', 'podTarget', 'lTarget'].forEach(shelf);
   renderPlayers(); renderDash();
 }
 async function getCard(id) { return (await api('/content/' + encodeURIComponent(id))).card; }
@@ -804,7 +875,7 @@ async function applyPortrait() {
     if (where === 'all') { chs.forEach(ch => { setIcon(ch); (ch.tracks || []).forEach(setIcon); }); }
     else if (where.startsWith('c:')) { const ch = chs[+where.slice(2)]; if (!ch) throw new Error('That chapter is gone. Pick the card again.'); setIcon(ch); (ch.tracks || []).forEach(setIcon); label = `“${ch.title}”`; }
     else { const [, ci, ti] = where.split(':').map(Number), ch = chs[ci], t = ch?.tracks?.[ti]; if (!t) throw new Error('That track is gone. Pick the card again.'); setIcon(t); label = `“${t.title}”`; }
-    if (coverUrl) { card.metadata ??= {}; card.metadata.cover = { ...(card.metadata.cover || {}), imageL: coverUrl }; covers[cardId] = coverUrl; store.set('yoto_covers', covers); shelf('pCard'); shelf('sCard'); shelf('podTarget'); }
+    if (coverUrl) { card.metadata ??= {}; card.metadata.cover = { ...(card.metadata.cover || {}), imageL: coverUrl }; covers[cardId] = coverUrl; store.set('yoto_covers', covers); shelf('pCard'); shelf('sCard'); shelf('podTarget'); shelf('lTarget'); }
     await saveCard(card);
     if (where === 'all') { const icons = store.get('yoto_card_icons', {}); icons[cardId] = ref; store.set('yoto_card_icons', icons); }
     msg('pMsg', `Done! The picture is on ${label} in “${card.title}”. Take the card out and put it back in to see it.`);
@@ -1130,6 +1201,218 @@ $('podNone').addEventListener('click', () => setPicked([]));
 $('podGo').addEventListener('click', podMake);
 $('podTarget').addEventListener('change', () => { armReplace = false; $('podGo').textContent = 'Make playlist'; });
 
+/* ---------- Lesson builder ---------- */
+const AGES = {
+  3: { max: 10, before: 'Let’s listen to a story about {T}! Listen for one thing you didn’t know.', after: 'What was your favorite part about {T}? Can you show me with your body?',
+       qs: ['What did you hear about {T}?', 'What was your favorite part?'], act: 'Draw a picture of {T}. Tell a grown-up about your drawing.' },
+  5: { max: 15, before: 'Today we’re learning about {T}. While you listen, try to remember one fun fact.', after: 'What’s one thing you learned about {T}? Go tell a grown-up!',
+       qs: ['What is one new thing you learned?', 'What was your favorite part? Why?'], act: 'Draw {T} and label one part. Then teach a grown-up your favorite fact.' },
+  8: { max: 25, before: 'Today’s topic is {T}. Listen for one fact that surprises you, and one question you still have.', after: 'What surprised you about {T}? What question do you still have? Talk it over with a grown-up.',
+       qs: ['What are two facts you learned?', 'What question do you still have?', 'How does this connect to something you already know?'], act: 'Make a mini poster about {T}: a drawing, three facts, and one question to look up together.' }
+};
+const L = { topic: '', age: '5', results: [], eps: [], pr: {}, q: {}, act: '', cardId: null };
+const T = s => s.replaceAll('{T}', L.topic);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const shortT = s => s.length > 48 ? s.slice(0, 46).trim() + '…' : s;
+function ageNote() { $('lAgeNote').textContent = `Episodes up to ${AGES[$('lAge').value].max} minutes long`; }
+async function lessonFind() {
+  const q = $('lTopic').value.trim(); if (!q) return;
+  L.topic = q.toLowerCase(); L.age = $('lAge').value;
+  const max = AGES[L.age].max * 60000, n = +$('lCount').value;
+  msg('lFindMsg', 'Looking for episodes…'); $('lRes').classList.add('hidden'); $('lUseRow').classList.add('hidden');
+  try {
+    const d = await jsonp('https://itunes.apple.com/search?' + new URLSearchParams({ media: 'podcast', entity: 'podcastEpisode', limit: 200, term: q }));
+    const all = (d.results || []).filter(r => r.episodeUrl && (r.trackTimeMillis || 0) >= 90000);
+    let pool = all.filter(r => isKids(r) && r.trackTimeMillis <= max);
+    let note = '';
+    if (!pool.length) { pool = all.filter(r => isKids(r)); note = ' None were short enough, so longer kids’ episodes are shown.'; }
+    if (!pool.length) { msg('lFindMsg', 'No kids’ episodes found on that topic. Try a simpler word, like “bees” instead of “pollination”.', true); return; }
+    const words = q.toLowerCase().split(/\s+/).map(stem);
+    const hit = r => words.every(w => stem(r.trackName.toLowerCase()).includes(w) || r.trackName.toLowerCase().includes(w));
+    pool.sort((a, b) => hit(b) - hit(a));
+    L.results = pool.slice(0, 30);
+    $('lRes').innerHTML = L.results.map((e, i) => `<label class="ep"><input type="checkbox" data-i="${i}" ${i < n ? 'checked' : ''}><span><b>${esc(e.trackName)}</b><span class="mute small">${esc(e.collectionName)} · ${Math.round(e.trackTimeMillis / 60000)} min</span></span></label>`).join('');
+    $('lRes').classList.remove('hidden'); $('lUseRow').classList.remove('hidden');
+    lessonCount(); msg('lFindMsg', `Found ${L.results.length} episode${L.results.length > 1 ? 's' : ''}. The best matches are ticked.` + note);
+  } catch (e) { msg('lFindMsg', e.message, true); }
+}
+const lBoxes = () => [...$('lRes').querySelectorAll('input')];
+function lessonCount() { const k = lBoxes().filter(b => b.checked).length; $('lPicked').textContent = k + ' picked'; $('lUse').disabled = !k || k > 6; if (k > 6) $('lPicked').textContent += ' (6 at most)'; }
+async function lessonUse() {
+  L.eps = lBoxes().filter(b => b.checked).map(b => L.results[+b.dataset.i]);
+  const A = AGES[L.age];
+  L.eps.forEach((e, i) => {
+    const id = e.trackId;
+    L.pr['b' + id] ??= { on: true, text: i === 0 ? T(A.before) : `Here’s another one about ${L.topic}: “${shortT(e.trackName)}”. ` + T(A.before).replace(/^.*?[.!] /, '') };
+    L.pr['a' + id] ??= { on: true, text: T(A.after) };
+    L.q[id] ??= A.qs.map(T).join('\n');
+  });
+  L.act ||= T(A.act);
+  $('lName').value ||= cap(L.topic) + ' lesson';
+  $('lPlan').classList.remove('hidden'); $('lSheetCard').classList.remove('hidden');
+  renderOutline(); renderSheetForm();
+  $('lPlan').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  for (const e of L.eps) if (!e._cands) { e._cands = await candidatesFor(e.trackName); e._k = 0; }
+  renderOutline(); renderSheetForm();
+}
+const EAR = twemoji('1F442'), QMARK = twemoji('2753');
+function promptHtml(kind, e) {
+  const key = kind + e.trackId, p = L.pr[key];
+  return `<li class="ol-pr${p.on ? '' : ' off'}"><div class="hd"><img alt="" src="${kind === 'b' ? EAR : QMARK}">${kind === 'b' ? 'Before: listen for…' : 'After: let’s talk'}<label><input type="checkbox" data-on="${key}" ${p.on ? 'checked' : ''}> Include</label></div>
+    <textarea data-text="${key}" aria-label="Script to read">${esc(p.text)}</textarea>
+    <div class="rec"><button type="button" data-rec="${key}">${p.blob ? '● Record again' : '● Record'}</button>${p.url ? `<audio controls src="${p.url}"></audio>` : '<span class="mute small">Not recorded yet</span>'}</div></li>`;
+}
+function epHtml(e, i) {
+  const c = e._cands?.[e._k];
+  return `<li class="ol-ep"><button type="button" class="epi" data-ic="${i}" aria-label="Icon for this episode. Tap for another.">${c ? `<img alt="" src="${esc(c.url)}" style="${c.kind === 'emoji' ? 'image-rendering:auto' : ''}">` : '<span>default</span>'}</button>
+    <span><b>${esc(e.trackName)}</b><span class="mute small">${esc(e.collectionName)} · ${Math.round((e.trackTimeMillis || 0) / 60000)} min</span></span>
+    <span class="tools"><button type="button" class="ghost" data-mv="${i},-1" aria-label="Move up" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ghost" data-mv="${i},1" aria-label="Move down" ${i < L.eps.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="ghost" data-rm="${i}" aria-label="Remove">✕</button></span></li>`;
+}
+function renderOutline() { $('lOutline').innerHTML = L.eps.map((e, i) => promptHtml('b', e) + epHtml(e, i) + promptHtml('a', e)).join('') || '<p class="mute">No episodes. Find some above.</p>'; }
+function renderSheetForm() {
+  $('lQs').innerHTML = L.eps.map((e, i) => `<div class="lq"><b>${i + 1}. ${esc(e.trackName)}</b><textarea data-q="${e.trackId}" aria-label="Questions, one per line">${esc(L.q[e.trackId] || '')}</textarea></div>`).join('');
+  $('lAct').value = L.act;
+}
+let recorder = null;
+async function toggleRec(key, btn) {
+  if (recorder) { recorder.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { msg('lMsg', 'The microphone is blocked. Allow it for this site in your browser settings, or untick the prompt to skip it.', true); return; }
+  const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+  const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
+  recorder = r;
+  r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  r.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    const p = L.pr[key], blob = new Blob(chunks, { type: r.mimeType || type || 'audio/mp4' });
+    if (p.url) URL.revokeObjectURL(p.url);
+    Object.assign(p, { blob, url: URL.createObjectURL(blob), t: null, on: true });
+    recorder = null; renderOutline();
+  };
+  r.start(); btn.classList.add('on'); btn.textContent = '■ Stop';
+  $('lOutline').querySelectorAll('[data-rec]').forEach(b => { if (b !== btn) b.disabled = true; });
+}
+$('lOutline').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rec) return toggleRec(b.dataset.rec, b);
+  if (b.dataset.ic) { const ep = L.eps[+b.dataset.ic]; if (ep?._cands) { ep._k = (ep._k + 1) % (ep._cands.length + 1); renderOutline(); } return; }
+  if (b.dataset.mv) { const [i, d] = b.dataset.mv.split(',').map(Number); [L.eps[i], L.eps[i + d]] = [L.eps[i + d], L.eps[i]]; renderOutline(); renderSheetForm(); return; }
+  if (b.dataset.rm) { L.eps.splice(+b.dataset.rm, 1); renderOutline(); renderSheetForm(); }
+});
+$('lOutline').addEventListener('input', e => { const k = e.target.dataset.text; if (k) L.pr[k].text = e.target.value; });
+$('lOutline').addEventListener('change', e => { const k = e.target.dataset.on; if (k) { L.pr[k].on = e.target.checked; e.target.closest('.ol-pr').classList.toggle('off', !e.target.checked); } });
+$('lQs').addEventListener('input', e => { const k = e.target.dataset.q; if (k) L.q[k] = e.target.value; });
+$('lAct').addEventListener('input', () => { L.act = $('lAct').value; });
+
+let lArm = false;
+async function buildLesson() {
+  if (!L.eps.length) return;
+  const target = $('lTarget').value, title = $('lName').value.trim() || cap(L.topic) + ' lesson';
+  if (target && !lArm) { lArm = true; $('lGo').textContent = 'Tap again to replace this card'; setTimeout(() => { lArm = false; $('lGo').textContent = 'Build the lesson card'; }, 5000); return; }
+  lArm = false; $('lGo').textContent = 'Build the lesson card'; $('lGo').disabled = true;
+  try {
+    msg('lMsg', 'Preparing icons…');
+    const ear = await emojiIconRef('1F442').catch(() => DEFAULT_ICON), qm = await emojiIconRef('2753').catch(() => DEFAULT_ICON);
+    for (const e of L.eps) { e._cands ??= await candidatesFor(e.trackName); e._k ??= 0; e._icon = await resolveIcon(e); }
+    const unrecorded = Object.entries(L.pr).filter(([k, p]) => p.on && !p.blob && L.eps.some(e => k.slice(1) == e.trackId)).length;
+    const prompts = [];
+    for (const e of L.eps) for (const kind of ['b', 'a']) { const p = L.pr[kind + e.trackId]; if (p.on && p.blob) prompts.push(p); }
+    for (const [i, p] of prompts.entries()) {
+      if (p.t) continue;
+      const ext = p.blob.type.includes('webm') ? 'webm' : 'm4a';
+      p.t = await uploadAudio(new File([p.blob], 'prompt.' + ext, { type: p.blob.type || 'audio/mp4' }), `your recording ${i + 1} of ${prompts.length}`, 'lMsg');
+    }
+    const { got, failed } = $('lOffline').checked ? await downloadEpisodes(L.eps, 'lMsg') : { got: {}, failed: [] };
+    msg('lMsg', 'Building the card…');
+    const seq = [];
+    const promptCh = (p, name, icon) => { const info = p.t.transcodedInfo || {}; return { title: name, display: { icon16x16: icon }, tracks: [{ key: '01', title: name, trackUrl: 'yoto:#' + p.t.transcodedSha256, type: 'audio', format: info.format, duration: info.duration, fileSize: info.fileSize, channels: info.channels, display: { icon16x16: icon } }] }; };
+    for (const e of L.eps) {
+      const b = L.pr['b' + e.trackId], a = L.pr['a' + e.trackId];
+      if (b.on && b.t) seq.push(promptCh(b, 'Listen for: ' + shortT(e.trackName), ear));
+      seq.push(episodeChapters([e], DEFAULT_ICON, got)[0]);
+      if (a.on && a.t) seq.push(promptCh(a, 'Let’s talk: ' + shortT(e.trackName), qm));
+    }
+    seq.forEach((ch, i) => { const n = String(i + 1); ch.key = n.padStart(2, '0'); ch.overlayLabel = n; ch.tracks.forEach(t => t.overlayLabel = n); });
+    const art = L.eps[0].artworkUrl600, cover = art ? await artworkCover(art) : null;
+    const card = target ? await getCard(target) : { title, content: {}, metadata: {} };
+    card.title = title; card.content ??= {}; card.content.chapters = seq; card.metadata ??= {};
+    if (cover) card.metadata.cover = { ...(card.metadata.cover || {}), imageL: cover };
+    const res = await saveCard(card);
+    L.cardId = res.card?.cardId || res.cardId || target;
+    await loadCards().catch(() => {});
+    msg('lMsg', (target ? `Done! “${title}” now has ${seq.length} chapters. Put the card back in to load it.` : `Done! “${title}” is in your Yoto library with ${seq.length} chapters. In the Yoto app, open it and tap “Link to a card”.`)
+      + (unrecorded ? ` ${unrecorded} prompt${unrecorded > 1 ? 's were' : ' was'} left out because ${unrecorded > 1 ? 'they weren’t' : 'it wasn’t'} recorded.` : '')
+      + (failed.length ? ` ${failed.length} episode${failed.length > 1 ? 's' : ''} will stream over Wi-Fi.` : ''));
+  } catch (e) { msg('lMsg', e.message, true); }
+  $('lGo').disabled = false;
+}
+function printSheet() {
+  const name = $('lName').value.trim() || cap(L.topic) + ' lesson';
+  const lines = n => Array(n).fill('<div class="ln"></div>').join('');
+  $('sheet').innerHTML = `<style>
+    #sheet{font:15px/1.45 Nunito,system-ui,sans-serif;color:#000;padding:0 4px}
+    #sheet h1{font:800 30px 'Baloo 2',Nunito,sans-serif;margin:0}
+    #sheet .meta{display:flex;gap:30px;margin:8px 0 18px;font-weight:700}
+    #sheet .meta span{flex:1;border-bottom:1.5px solid #000;padding-bottom:2px}
+    #sheet .blk{break-inside:avoid;margin:0 0 14px;padding:12px 14px;border:2px solid #000;border-radius:14px}
+    #sheet .blk h2{display:flex;gap:10px;align-items:center;font:800 18px 'Baloo 2',Nunito,sans-serif;margin:0 0 6px}
+    #sheet .blk img{width:30px;height:30px;image-rendering:pixelated;filter:grayscale(1) contrast(1.2);background:#000;border-radius:6px;padding:3px}
+    #sheet ol{margin:4px 0 0 20px;padding:0}#sheet li{margin-top:6px}
+    #sheet .ln{height:26px;border-bottom:1px solid #888}
+    #sheet .act{break-inside:avoid;border:2px dashed #000;border-radius:14px;padding:12px 14px}
+    #sheet .box{height:240px}
+    #sheet h3{font:800 18px 'Baloo 2',Nunito,sans-serif;margin:0 0 4px}
+    @page{margin:0.5in}</style>
+    <h1>${esc(name)}</h1>
+    <div class="meta"><span>Name:</span><span>Date:</span></div>
+    ${L.eps.map((e, i) => { const c = e._cands?.[e._k]; const qs = (L.q[e.trackId] || '').split('\n').map(s => s.trim()).filter(Boolean);
+      return `<div class="blk"><h2>${c ? `<img alt="" src="${esc(c.url)}">` : ''}${i + 1}. ${esc(e.trackName)}</h2><ol>${qs.map(x => `<li>${esc(x)}${lines(L.age === '3' ? 1 : 2)}</li>`).join('')}</ol></div>`; }).join('')}
+    <div class="act"><h3>Activity</h3><div>${esc(L.act)}</div><div class="box"></div></div>`;
+  const imgs = [...$('sheet').querySelectorAll('img')];
+  Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); }))).then(() => window.print());
+}
+function lessonSnapshot() {
+  const keep = ['trackId', 'trackName', 'episodeUrl', 'trackTimeMillis', 'episodeFileExtension', 'artworkUrl600', 'collectionName', 'releaseDate', 'genres', 'primaryGenreName', '_k'];
+  return { id: Date.now(), title: $('lName').value.trim() || cap(L.topic) + ' lesson', topic: L.topic, age: L.age,
+    eps: L.eps.map(e => Object.fromEntries(keep.map(k => [k, e[k]]))),
+    pr: Object.fromEntries(Object.entries(L.pr).map(([k, p]) => [k, { on: p.on, text: p.text }])), q: L.q, act: L.act };
+}
+function renderLib() {
+  const lib = store.get('yoto_lessons', []);
+  $('lLibBox').classList.toggle('hidden', !lib.length);
+  $('lLib').innerHTML = lib.map(x => `<div class="lib"><span><b>${esc(x.title)}</b><br><span class="mute small">${x.eps.length} episode${x.eps.length > 1 ? 's' : ''} · ages ${{ 3: '2 to 4', 5: '4 to 6', 8: '6 to 9' }[x.age]} · saved ${new Date(x.id).toLocaleDateString()}</span></span><span class="row"><button type="button" data-load="${x.id}">Open</button><button type="button" class="ghost" data-del="${x.id}">Forget</button></span></div>`).join('');
+}
+$('lLib').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const lib = store.get('yoto_lessons', []);
+  if (b.dataset.del) { store.set('yoto_lessons', lib.filter(x => x.id != b.dataset.del)); return renderLib(); }
+  const x = lib.find(x => x.id == b.dataset.load); if (!x) return;
+  Object.assign(L, { topic: x.topic, age: x.age, eps: x.eps.map(e => ({ ...e })), pr: Object.fromEntries(Object.entries(x.pr).map(([k, p]) => [k, { ...p }])), q: { ...x.q }, act: x.act });
+  $('lTopic').value = x.topic; $('lAge').value = x.age; $('lName').value = x.title; ageNote();
+  $('lPlan').classList.remove('hidden'); $('lSheetCard').classList.remove('hidden');
+  renderOutline(); renderSheetForm();
+  msg('lMsg', 'Lesson opened. Recordings aren’t saved, so record the prompts again before building the card.');
+  $('lPlan').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  for (const ep of L.eps) { const k = ep._k; ep._cands = await candidatesFor(ep.trackName); ep._k = Math.min(k ?? 0, ep._cands.length); }
+  renderOutline();
+});
+$('lSave').addEventListener('click', () => {
+  if (!L.eps.length) return;
+  const lib = store.get('yoto_lessons', []); const snap = lessonSnapshot();
+  const i = lib.findIndex(x => x.title === snap.title); if (i >= 0) lib[i] = snap; else lib.unshift(snap);
+  store.set('yoto_lessons', lib.slice(0, 50)); renderLib();
+  $('lSaveMsg').textContent = 'Saved on this device (without recordings).';
+});
+$('lFind').addEventListener('click', lessonFind);
+$('lTopic').addEventListener('keydown', e => { if (e.key === 'Enter') lessonFind(); });
+$('lAge').addEventListener('change', ageNote);
+$('lRes').addEventListener('change', lessonCount);
+$('lUse').addEventListener('click', lessonUse);
+$('lGo').addEventListener('click', buildLesson);
+$('lPrint').addEventListener('click', printSheet);
+$('lTarget').addEventListener('change', () => { lArm = false; $('lGo').textContent = 'Build the lesson card'; });
+
 /* ---------- Listening log ---------- */
 let sessions = store.get('yoto_sessions', []);
 const live = {}, clients = {};
@@ -1258,7 +1541,7 @@ document.addEventListener('visibilitychange', () => { if (wakeLock === null && $
 
 /* ---------- Tabs & wiring ---------- */
 function route() {
-  const id = ['portrait', 'pod', 'story', 'log', 'howto'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'portrait';
+  const id = ['portrait', 'pod', 'lesson', 'story', 'log', 'howto'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'portrait';
   const on = signedIn();
   document.querySelectorAll('#app .panel').forEach(p => p.classList.toggle('hidden', p.id !== id));
   $('howto').classList.toggle('hidden', id !== 'howto');
@@ -1318,7 +1601,7 @@ async function boot() {
     sessionStorage.removeItem('pkce');
     history.replaceState({}, '', location.pathname + location.hash);
   }
-  renderGuides();
+  renderGuides(); ageNote(); renderLib();
   $('tabs').classList.remove('hidden');
   if (!signedIn()) { route(); return; }
   $('out').classList.remove('hidden');
@@ -1329,5 +1612,6 @@ async function boot() {
 boot();
 }
 </script>
+<div id="sheet"></div>
 </body>
 </html>
