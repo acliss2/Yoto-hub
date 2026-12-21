@@ -446,7 +446,7 @@ function drawPortrait() {
   const sy = (h - size) / 2 + +$('py').value * (h - size) / 2;
   const m = mid.getContext('2d'); m.imageSmoothingQuality = 'high';
   m.clearRect(0, 0, 64, 64); m.drawImage(photo, sx, sy, size, size, 0, 0, 64, 64);
-  const c = px16.getContext('2d'); c.imageSmoothingQuality = 'high';
+  const c = px16.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
   c.clearRect(0, 0, 16, 16); c.drawImage(mid, 0, 0, 16, 16);
   const d = c.getImageData(0, 0, 16, 16), p = d.data;
   const bri = +$('bri').value, con = 1 + +$('con').value / 60, sat = 1 + +$('sat').value / 50;
