@@ -463,6 +463,23 @@ const GUIDES = [
     '<b>Pixel art:</b> put a photo, emoji, Yoto icon, or downloaded pixel icon on a whole card, one chapter or one track.',
     'After any change, <b>take the card out and put it back in</b> so the player picks it up.'
   ] },
+  { id: 'quick', title: 'Use this hub with your own Yoto account', who: 'Quick way, about 5 minutes', steps: [
+    'Go to <a href="https://dashboard.yoto.dev/" target="_blank" rel="noopener">dashboard.yoto.dev</a> and sign in with your Yoto account.',
+    'Create a new app. When it asks for the app type, choose <b>Public</b> (it runs in a browser, so it has no secret).',
+    'Add this address as the <b>callback / redirect URL</b>, exactly as written:<div class="code"><code>{SITE}</code><button type="button" data-copy="{SITE}">Copy</button></div>',
+    'If it asks for allowed origins, add <b>{ORIGIN}</b>.',
+    'Copy your app’s <b>client ID</b>.',
+    'Open <a href="{SITE}">{SITE}</a>, paste the client ID, and tap <b>Sign in with Yoto</b>. You sign in on Yoto’s own page, and your cards stay private to you.',
+    'In Safari, tap <b>Share → Add to Home Screen</b> so it opens like an app.'
+  ], tip: 'Your sign-in and listening log are kept only on your own phone. The site’s owner can’t see your account. If you’d rather not depend on someone else’s site, make your own copy with the next guide.' },
+  { id: 'own', title: 'Make your own copy of the hub', who: 'Your own site, about 15 minutes', steps: [
+    'Make a free account at <a href="https://github.com/signup" target="_blank" rel="noopener">github.com</a> if you don’t have one. On a phone, use Safari, not the GitHub app.',
+    'Open <a href="https://github.com/acliss2/yoto-hub" target="_blank" rel="noopener">github.com/acliss2/yoto-hub</a> and tap <b>Fork → Create fork</b>. Keep the name <b>yoto-hub</b>. (On a phone, tap <b>aA → Request Desktop Website</b> if you can’t find the button.)',
+    'In your copy, go to <b>Settings → Pages</b>. Under Source, choose <b>Deploy from a branch</b>, then branch <b>main</b> and folder <b>/ (root)</b>, and tap <b>Save</b>.',
+    'Wait a minute or two. Your site will be at <b>https://YOUR-USERNAME.github.io/yoto-hub/</b>.',
+    'Follow the guide above, but use <b>your</b> site’s address as the callback URL and origin.',
+    'To get new features later, open your copy on GitHub and tap <b>Sync fork → Update branch</b>.'
+  ], tip: 'The repository must stay public for free GitHub Pages. That’s fine: the code has no passwords or keys, and nobody can reach your Yoto account without your sign-in.' },
   { id: 'fix', title: 'If something isn’t working', who: 'Troubleshooting', steps: [
     '<b>Card doesn’t play:</b> make sure the player is on Wi-Fi the first time, so it can download the audio.',
     '<b>Changes don’t show:</b> take the card out and put it back in. Give it a minute on Wi-Fi.',
@@ -472,12 +489,14 @@ const GUIDES = [
 ];
 function renderGuides() {
   const done = store.get('yoto_guide_done', {});
+  const SITE = location.origin + location.pathname;
+  const fill = s => s.replaceAll('{SITE}', esc(SITE)).replaceAll('{ORIGIN}', esc(location.origin));
   $('resources').innerHTML = RESOURCES.map(([ic, c, t, d, u]) => `<a href="${u}" target="_blank" rel="noopener" style="--c:${c}"><i>${ic}</i><span>${t}<span>${d}</span></span></a>`).join('');
   $('toc').innerHTML = GUIDES.map((g, i) => `<a href="#howto" data-go="${g.id}">${i + 1}. ${g.title}</a>`).join('');
   $('guides').innerHTML = GUIDES.map((g, i) => `<div class="card guide" id="g-${g.id}"><h2><b>${i + 1}</b>${g.title}</h2><span class="who">${g.who}</span>
-    <ol class="steps">${g.steps.map((s, j) => { const k = g.id + j; return `<li class="${done[k] ? 'done' : ''}"><input type="checkbox" data-k="${k}" ${done[k] ? 'checked' : ''} aria-label="Step ${j + 1} done"><span><b>${j + 1}.</b> ${s}</span></li>`; }).join('')}</ol>
+    <ol class="steps">${g.steps.map((s, j) => { const k = g.id + j; return `<li class="${done[k] ? 'done' : ''}"><input type="checkbox" data-k="${k}" ${done[k] ? 'checked' : ''} aria-label="Step ${j + 1} done"><span><b>${j + 1}.</b> ${fill(s)}</span></li>`; }).join('')}</ol>
     ${g.code ? `<div class="code"><code>${g.code}</code><button type="button" data-copy="${g.code}">Copy</button></div>` : ''}
-    ${g.tip ? `<div class="tip">${g.tip}</div>` : ''}
+    ${g.tip ? `<div class="tip">${fill(g.tip)}</div>` : ''}
     <div class="row" style="margin-top:14px"><button type="button" class="ghost" data-reset="${g.id}">Clear ticks</button></div></div>`).join('');
 }
 $('howto').addEventListener('click', async e => {
