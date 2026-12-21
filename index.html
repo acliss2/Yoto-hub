@@ -65,6 +65,7 @@ nav a[aria-current] i{background:#241628}
       <a href="#pod" style="--c:#34d39e"><i></i>Podcast card</a>
       <a href="#story" style="--c:#ffbe2e"><i></i>Story drop</a>
       <a href="#log" style="--c:#ff6a45"><i></i>Listening log</a>
+      <a href="#howto" style="--c:#c69bff"><i></i>How to</a>
     </nav>
   </div>
 </header>
@@ -74,6 +75,46 @@ nav a[aria-current] i{background:#241628}
 #setup ol{padding-left:22px}
 #setup li{margin:8px 0}
 </style>
+<style>
+#howto{padding:24px 16px 60px}
+.gtop{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.gtop{grid-template-columns:minmax(0,1fr)}}
+.res{display:grid;gap:10px;margin-top:12px}
+.res a{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;text-decoration:none;color:var(--ink);background:var(--bg);border-radius:18px;padding:10px 12px;font-weight:800}
+.res a i{width:40px;height:40px;border-radius:12px;background:var(--c);display:grid;place-items:center;font-style:normal;font-size:20px}
+.res a span span{display:block;font-weight:600;font-size:14px;color:var(--mute)}
+.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.toc a{color:var(--ink);background:var(--bg);border-radius:999px;padding:6px 14px;font-weight:800;font-size:14px;text-decoration:none}
+.guide{margin-top:22px;scroll-margin-top:16px}
+.guide h2{display:flex;gap:12px;align-items:center}
+.guide h2 b{flex:none;width:40px;height:40px;border-radius:12px;background:var(--tab);color:#241628;display:grid;place-items:center;font-size:22px}
+.guide .who{display:inline-block;margin-top:10px;background:var(--bg);border-radius:999px;padding:4px 12px;font-weight:800;font-size:14px}
+.steps{list-style:none;padding:0;margin:16px 0 0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line);counter-increment:s}
+.steps input{width:26px;height:26px;margin:0;accent-color:var(--tab)}
+.steps li.done span{color:var(--mute);text-decoration:line-through}
+.steps b{font-weight:900}
+.tip{margin-top:14px;background:var(--bg);border-left:6px solid var(--tab);border-radius:12px;padding:12px 14px}
+.code{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px;background:#0c0a0e;color:#7dffb2;border-radius:14px;padding:10px 12px;font:600 14px ui-monospace,Menlo,monospace}
+.code code{background:none;color:inherit;padding:0}
+.code button{min-height:38px;padding:6px 14px}
+</style>
+<section id="howto" class="wrap hidden">
+  <div class="gtop">
+    <div class="card" style="border-top:8px solid var(--tab)">
+      <h2>How to make your own Yoto cards</h2>
+      <p class="mute">Step-by-step guides for making cards in the Yoto app, putting playlists on cheap generic NFC cards, and using this hub. Tick the steps as you go; your ticks are saved on this device.</p>
+      <div class="toc" id="toc"></div>
+      <div class="row" style="margin-top:16px"><button id="shareGuide" type="button" class="ghost">Copy link to this guide</button><span class="mute small" id="shareMsg"></span></div>
+    </div>
+    <div class="card">
+      <h3>Resources</h3>
+      <div class="res" id="resources"></div>
+    </div>
+  </div>
+  <div id="guides"></div>
+</section>
+
 <section id="setup" class="wrap hidden">
   <div class="card">
     <h2>Connect to your Yoto account</h2>
@@ -84,7 +125,7 @@ nav a[aria-current] i{background:#241628}
     </ol>
     <label for="cid">Client ID</label>
     <input id="cid" type="text" autocomplete="off" spellcheck="false">
-    <div class="row" style="margin-top:16px"><button id="signin" type="button">Sign in with Yoto</button></div>
+    <div class="row" style="margin-top:16px"><button id="signin" type="button">Sign in with Yoto</button><a href="#howto" style="font-weight:800;color:var(--ink)">Just here for the how-to guide?</a></div>
     <p class="status" id="setupMsg" role="status"></p>
   </div>
 </section>
@@ -364,11 +405,99 @@ const TABS = {
   log: ['#ff6a45', 'light-dark(#b3361a,#ff8a6e)', 'LISTENING']
 };
 let currentTab = null;
+TABS.howto = ['#c69bff', 'light-dark(#6a3fc0,#d8bfff)', 'HOW TO MAKE CARDS'];
+const signedIn = () => !!(clientId && store.get('yoto_tokens', null));
 function updateMarquee() {
   const playing = Object.entries(live).find(([, L]) => L.st?.playbackStatus === 'playing');
   if (playing) setMarquee('NOW PLAYING: ' + cardTitle(playing[1].st));
+  else if (!signedIn() && currentTab !== 'howto') setMarquee('HELLO! LET\'S CONNECT YOUR YOTO');
   else setMarquee(currentTab ? 'FAMILY HUB * ' + TABS[currentTab][2] : 'HELLO!');
 }
+
+/* ---------- How-to guides ---------- */
+const NFC_CODE = 'A2:03:E1:10:06:00,A2:04:03:04:D8:00,A2:05:00:00:FE:00';
+const RESOURCES = [
+  ['🟦', '#4aa8ff', 'Yoto Icons', 'Free community pixel icons, made for the 16×16 screen', 'https://yotoicons.com/'],
+  ['🎧', '#34d39e', 'SoundCarrot', 'Ready-made playlists of podcasts and stories', 'https://soundcarrot.com/'],
+  ['▶️', '#ff6a45', 'Video walkthrough', 'YouTube tutorial on making your own cards', 'https://youtu.be/rc04W4SnAhA'],
+  ['🃏', '#ffbe2e', 'Blank NFC cards', 'One source of generic cards (get 48 bytes or more)', 'https://a.co/d/03FNnlVq'],
+  ['📱', '#c69bff', 'NFC Tools app', 'Free app for setting up and writing generic cards', 'https://apps.apple.com/us/app/nfc-tools/id1252962749']
+];
+const GUIDES = [
+  { id: 'audio', title: 'Get your audio ready', who: 'Before you start', steps: [
+    'Gather your audio: <b>download MP3s</b> from the web, or <b>record voice memos</b> of family reading books or singing.',
+    'Save everything in the <b>Files app</b> on your phone, in one folder so it’s easy to find.',
+    'Optional: download <b>icons</b> that match each book or song (Yoto Icons is great for this) and save them in Files too.'
+  ], tip: 'Recording a grandparent? Have them hold the phone about a hand’s width away in a quiet room with soft things around (a couch or bed), and say the book’s title first. Long books are fine: a track can be up to an hour.' },
+  { id: 'playlist', title: 'Make a playlist in the Yoto app', who: 'Yoto app', steps: [
+    'In the Yoto app, go to <b>Playlists → Add playlist</b>.',
+    '<b>Name</b> your playlist. Optionally add a description and change the artwork.',
+    '<b>Add audio:</b> pick the MP3s from Files, record right in the Yoto app, or add a link to a radio stream. (Streams only play when the player is on Wi-Fi.)',
+    'Tap <b>Create playlist</b>.',
+    '<b>Customize</b> it: artwork, track order, and an icon for each track.'
+  ] },
+  { id: 'myo', title: 'Put it on a Yoto Make Your Own card', who: 'Yoto’s own blank cards', steps: [
+    'Open the playlist and tap <b>Link to card</b>.',
+    'Choose <b>Use your phone</b>.',
+    'Hold a blank Make Your Own card to the top of your phone until it confirms. (You can also link it with the player, but the phone is easier.)',
+    'Put the card in the player. It downloads the audio when the player is on Wi-Fi, and picks up new tracks whenever you add to the playlist.'
+  ] },
+  { id: 'generic', title: 'Set up a generic blank NFC card', who: 'Only for generic cards. Yoto’s own cards skip this', steps: [
+    'Make sure the cards are <b>NTAG cards with at least 48 bytes</b>. Smaller cards won’t hold a playlist link.',
+    'Install the free <b>NFC Tools</b> app.',
+    'In NFC Tools, go to <b>Other → Advanced NFC commands</b> and tap <b>I understand</b>.',
+    'Paste in the code below and tap <b>Send command</b>.',
+    'Hold the blank card you want to use to your phone. This prepares it to hold a Yoto playlist.'
+  ], code: NFC_CODE },
+  { id: 'load', title: 'Load a playlist onto a generic card', who: 'After setting up the card', steps: [
+    'Create or pick a playlist in the Yoto app.',
+    'Tap <b>Link to card</b> and link it to a Yoto Make Your Own card, as in the guide above. This card holds the playlist’s link.',
+    'Open <b>NFC Tools</b>, tap <b>Read</b>, and scan that card. <b>Save</b> it and give it the playlist’s name.',
+    'On the main screen, go to <b>My saved tags</b> and pick that playlist.',
+    'Tap <b>Options → Write</b>, then hold up the generic card you set up earlier.',
+    '<b>Label</b> your new card!'
+  ], tip: 'The card plays the playlist, so anything you add to the playlist later shows up on the card too, once the player is on Wi-Fi.' },
+  { id: 'hub', title: 'Shortcuts with this hub', who: 'After signing in here', steps: [
+    '<b>Podcast card:</b> search a show or topic, pick episodes, and make a playlist with matched pixel icons. Choose “A new playlist”, then link it to a card in the Yoto app.',
+    '<b>Story drop:</b> add voice memos from Files to the end of any card, with no fiddling in the app.',
+    '<b>Pixel art:</b> put a photo, emoji, Yoto icon, or downloaded pixel icon on a whole card, one chapter or one track.',
+    'After any change, <b>take the card out and put it back in</b> so the player picks it up.'
+  ] },
+  { id: 'fix', title: 'If something isn’t working', who: 'Troubleshooting', steps: [
+    '<b>Card doesn’t play:</b> make sure the player is on Wi-Fi the first time, so it can download the audio.',
+    '<b>Changes don’t show:</b> take the card out and put it back in. Give it a minute on Wi-Fi.',
+    '<b>Generic card won’t write:</b> check it’s 48 bytes or more, and run the setup code on that exact card first.',
+    '<b>Podcast or stream won’t play:</b> streamed episodes need Wi-Fi every time. Use the hub’s download option to play them offline.'
+  ] }
+];
+function renderGuides() {
+  const done = store.get('yoto_guide_done', {});
+  $('resources').innerHTML = RESOURCES.map(([ic, c, t, d, u]) => `<a href="${u}" target="_blank" rel="noopener" style="--c:${c}"><i>${ic}</i><span>${t}<span>${d}</span></span></a>`).join('');
+  $('toc').innerHTML = GUIDES.map((g, i) => `<a href="#howto" data-go="${g.id}">${i + 1}. ${g.title}</a>`).join('');
+  $('guides').innerHTML = GUIDES.map((g, i) => `<div class="card guide" id="g-${g.id}"><h2><b>${i + 1}</b>${g.title}</h2><span class="who">${g.who}</span>
+    <ol class="steps">${g.steps.map((s, j) => { const k = g.id + j; return `<li class="${done[k] ? 'done' : ''}"><input type="checkbox" data-k="${k}" ${done[k] ? 'checked' : ''} aria-label="Step ${j + 1} done"><span><b>${j + 1}.</b> ${s}</span></li>`; }).join('')}</ol>
+    ${g.code ? `<div class="code"><code>${g.code}</code><button type="button" data-copy="${g.code}">Copy</button></div>` : ''}
+    ${g.tip ? `<div class="tip">${g.tip}</div>` : ''}
+    <div class="row" style="margin-top:14px"><button type="button" class="ghost" data-reset="${g.id}">Clear ticks</button></div></div>`).join('');
+}
+$('howto').addEventListener('click', async e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { e.preventDefault(); $('g-' + go.dataset.go).scrollIntoView({ behavior: 'smooth' }); return; }
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = 'Copied ✓'; } catch { cp.textContent = 'Press and hold the code to copy'; } setTimeout(() => cp.textContent = 'Copy', 2500); return; }
+  const rs = e.target.closest('[data-reset]');
+  if (rs) { const d = store.get('yoto_guide_done', {}); Object.keys(d).forEach(k => { if (k.startsWith(rs.dataset.reset)) delete d[k]; }); store.set('yoto_guide_done', d); renderGuides(); }
+});
+$('howto').addEventListener('change', e => {
+  const k = e.target.dataset?.k; if (!k) return;
+  const d = store.get('yoto_guide_done', {}); if (e.target.checked) d[k] = 1; else delete d[k];
+  store.set('yoto_guide_done', d); e.target.closest('li').classList.toggle('done', e.target.checked);
+});
+$('shareGuide').addEventListener('click', async () => {
+  const link = location.origin + location.pathname + '#howto';
+  try { await navigator.clipboard.writeText(link); $('shareMsg').textContent = 'Copied! Anyone can open it, no sign-in needed.'; }
+  catch { $('shareMsg').textContent = link; }
+});
 const PAL = ['#4aa8ff', '#34d39e', '#ffbe2e', '#ff6a45', '#c69bff', '#ff8fc7'];
 const hue = s => PAL[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length];
 let covers = store.get('yoto_covers', {});
@@ -1071,8 +1200,13 @@ document.addEventListener('visibilitychange', () => { if (wakeLock === null && $
 
 /* ---------- Tabs & wiring ---------- */
 function route() {
-  const id = ['portrait', 'pod', 'story', 'log'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'portrait';
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== id));
+  const id = ['portrait', 'pod', 'story', 'log', 'howto'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'portrait';
+  const on = signedIn();
+  document.querySelectorAll('#app .panel').forEach(p => p.classList.toggle('hidden', p.id !== id));
+  $('howto').classList.toggle('hidden', id !== 'howto');
+  $('app').classList.toggle('hidden', !on || id === 'howto');
+  $('setup').classList.toggle('hidden', on || id === 'howto');
+  if (id === 'howto') window.scrollTo(0, 0);
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + id));
   currentTab = id;
   const r = document.documentElement.style;
@@ -1126,8 +1260,10 @@ async function boot() {
     sessionStorage.removeItem('pkce');
     history.replaceState({}, '', location.pathname + location.hash);
   }
-  if (!clientId || !store.get('yoto_tokens', null)) { $('setup').classList.remove('hidden'); setMarquee('HELLO! LET\'S CONNECT YOUR YOTO'); return; }
-  $('app').classList.remove('hidden'); $('tabs').classList.remove('hidden'); $('out').classList.remove('hidden');
+  renderGuides();
+  $('tabs').classList.remove('hidden');
+  if (!signedIn()) { route(); return; }
+  $('out').classList.remove('hidden');
   route(); renderDash(); renderSaved();
   loadCards().then(loadWhere).catch(e => { msg('pMsg', e.message, true); msg('sMsg', e.message, true); });
   startLog();
