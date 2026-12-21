@@ -432,6 +432,15 @@ function loadPhoto(file) {
 function drawPortrait() {
   if (!photo) return drawLed(null);
   const w = photo.naturalWidth, h = photo.naturalHeight;
+  // Small images are already pixel art: keep every pixel crisp, no crop or color changes.
+  const raw = w <= 32 && h <= 32;
+  document.querySelectorAll('#pTools .slider').forEach(s => s.classList.toggle('hidden', raw));
+  if (raw) {
+    const c = px16.getContext('2d'), k = Math.min(16 / w, 16 / h, 1) >= 1 ? Math.floor(16 / Math.max(w, h)) || 1 : 16 / Math.max(w, h);
+    c.imageSmoothingEnabled = false; c.fillStyle = '#000'; c.fillRect(0, 0, 16, 16);
+    c.drawImage(photo, Math.floor((16 - w * k) / 2), Math.floor((16 - h * k) / 2), w * k, h * k);
+    return drawLed(c.getImageData(0, 0, 16, 16).data);
+  }
   const size = Math.min(w, h) / +$('zoom').value;
   const sx = (w - size) / 2 + +$('px').value * (w - size) / 2;
   const sy = (h - size) / 2 + +$('py').value * (h - size) / 2;
