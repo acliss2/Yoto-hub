@@ -322,7 +322,8 @@ main{padding:24px 0 60px}
       <div id="lQs"></div>
       <label for="lAct">Activity</label>
       <textarea id="lAct"></textarea>
-      <div class="row" style="margin-top:16px"><button id="lPrint" type="button">Print sheet</button><button id="lSave" type="button" class="ghost">Save lesson</button><span class="mute small" id="lSaveMsg"></span></div>
+      <div class="row" style="margin-top:16px"><button id="lPrint" type="button">Print sheet</button><button id="lPdf" type="button" class="ghost">Save as PDF</button><button id="lSave" type="button" class="ghost">Save lesson</button><span class="mute small" id="lSaveMsg"></span></div>
+      <p class="status" id="lPrintMsg" role="status"></p>
     </div>
 
     <div class="card hidden" id="lLibBox" style="max-width:860px;margin-top:20px">
@@ -1347,7 +1348,7 @@ async function buildLesson() {
   } catch (e) { msg('lMsg', e.message, true); }
   $('lGo').disabled = false;
 }
-function printSheet() {
+function buildSheet() {
   const name = $('lName').value.trim() || cap(L.topic) + ' lesson';
   const lines = n => Array(n).fill('<div class="ln"></div>').join('');
   $('sheet').innerHTML = `<style>
@@ -1361,7 +1362,7 @@ function printSheet() {
     #sheet ol{margin:4px 0 0 20px;padding:0}#sheet li{margin-top:6px}
     #sheet .ln{height:26px;border-bottom:1px solid #888}
     #sheet .act{break-inside:avoid;border:2px dashed #000;border-radius:14px;padding:12px 14px}
-    #sheet .box{height:240px}
+    #sheet .box{height:200px}
     #sheet h3{font:800 18px 'Baloo 2',Nunito,sans-serif;margin:0 0 4px}
     @page{margin:0.5in}</style>
     <h1>${esc(name)}</h1>
@@ -1369,9 +1370,58 @@ function printSheet() {
     ${L.eps.map((e, i) => { const c = e._cands?.[e._k]; const qs = (L.q[e.trackId] || '').split('\n').map(s => s.trim()).filter(Boolean);
       return `<div class="blk"><h2>${c ? `<img alt="" src="${esc(c.url)}">` : ''}${i + 1}. ${esc(e.trackName)}</h2><ol>${qs.map(x => `<li>${esc(x)}${lines(L.age === '3' ? 1 : 2)}</li>`).join('')}</ol></div>`; }).join('')}
     <div class="act"><h3>Activity</h3><div>${esc(L.act)}</div><div class="box"></div></div>`;
-  const imgs = [...$('sheet').querySelectorAll('img')];
-  Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); }))).then(() => window.print());
 }
+const homeScreenApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+// Print must be called straight from the tap, or Safari ignores it. Home Screen apps can't print at all, so they get the PDF instead.
+function printSheet() {
+  if (homeScreenApp()) return makePdf();
+  buildSheet();
+  try { window.print(); msg('lPrintMsg', 'If no print window opened, use “Save as PDF”, then Print from the share sheet.'); }
+  catch { makePdf(); }
+}
+const loadScript = src => new Promise((res, rej) => { if ([...document.scripts].some(x => x.src === src)) return res(); const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('Couldn’t load the PDF maker. Check your connection.')); document.head.appendChild(sc); });
+let pdfFile = null;
+async function makePdf() {
+  // Second tap: hand the finished PDF to the share sheet (Print is in there). Sharing needs a fresh tap, so it can't happen after the slow part.
+  if (pdfFile && $('lPdf').dataset.ready) {
+    const f = pdfFile;
+    try { if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], title: f.name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    return;
+  }
+  $('lPdf').disabled = true; $('lPrint').disabled = true;
+  msg('lPrintMsg', 'Making the PDF…');
+  const sh = $('sheet');
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    buildSheet();
+    Object.assign(sh.style, { display: 'block', position: 'fixed', left: '-10000px', top: '0', width: '720px', background: '#fff' });
+    await Promise.all([...sh.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
+    let canvas;
+    try { canvas = await html2canvas(sh, { scale: 2, backgroundColor: '#fff', useCORS: true }); }
+    catch { sh.querySelectorAll('img').forEach(im => im.remove()); canvas = await html2canvas(sh, { scale: 2, backgroundColor: '#fff' }); }
+    const { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: 'pt', format: 'letter' });
+    const pw = 612, ph = 792, m = 36, w = pw - 2 * m, pageH = Math.floor((ph - 2 * m) * canvas.width / w);
+    if (canvas.height <= pageH * 1.4) {
+      // Close to one page: shrink to fit so the activity box isn't split.
+      const k = Math.min(1, pageH / canvas.height), iw = w * k;
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', m + (w - iw) / 2, m, iw, canvas.height * w / canvas.width * k);
+    } else for (let y = 0, first = true; y < canvas.height; y += pageH, first = false) {
+      const part = document.createElement('canvas'); part.width = canvas.width; part.height = Math.min(pageH, canvas.height - y);
+      part.getContext('2d').drawImage(canvas, 0, y, canvas.width, part.height, 0, 0, canvas.width, part.height);
+      if (!first) pdf.addPage();
+      pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', m, m, w, part.height * w / canvas.width);
+    }
+    const name = ($('lName').value.trim() || cap(L.topic) + ' lesson').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Lesson';
+    pdfFile = new File([pdf.output('blob')], name + ' sheet.pdf', { type: 'application/pdf' });
+    $('lPdf').dataset.ready = '1'; $('lPdf').textContent = 'Share / print PDF';
+    msg('lPrintMsg', 'PDF ready. Tap “Share / print PDF”, then choose Print (or save it to Files).');
+  } catch (e) { msg('lPrintMsg', e.message || 'Couldn’t make the PDF.', true); }
+  finally { sh.removeAttribute('style'); $('lPdf').disabled = false; $('lPrint').disabled = false; }
+}
+// Any edit makes the next PDF fresh.
+function stalePdf() { pdfFile = null; delete $('lPdf').dataset.ready; $('lPdf').textContent = 'Save as PDF'; }
 function lessonSnapshot() {
   const keep = ['trackId', 'trackName', 'episodeUrl', 'trackTimeMillis', 'episodeFileExtension', 'artworkUrl600', 'collectionName', 'releaseDate', 'genres', 'primaryGenreName', '_k'];
   return { id: Date.now(), title: $('lName').value.trim() || cap(L.topic) + ' lesson', topic: L.topic, age: L.age,
@@ -1411,6 +1461,9 @@ $('lRes').addEventListener('change', lessonCount);
 $('lUse').addEventListener('click', lessonUse);
 $('lGo').addEventListener('click', buildLesson);
 $('lPrint').addEventListener('click', printSheet);
+$('lPdf').addEventListener('click', makePdf);
+['lQs', 'lAct', 'lName', 'lOutline'].forEach(id => $(id).addEventListener('input', stalePdf));
+$('lOutline').addEventListener('click', e => { if (e.target.closest('[data-mv],[data-rm],[data-ic]')) stalePdf(); });
 $('lTarget').addEventListener('change', () => { lArm = false; $('lGo').textContent = 'Build the lesson card'; });
 
 /* ---------- Listening log ---------- */
