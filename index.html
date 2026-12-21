@@ -171,7 +171,9 @@ main{padding:24px 0 60px}
   .show img{width:64px;height:64px;border-radius:12px;object-fit:cover;background:var(--line)}
   .show b{display:block;font-size:17px}
   .eps{display:grid;gap:2px;margin:14px 0;max-height:520px;overflow-y:auto;border-top:1px solid var(--line)}
-  .ep{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  .ep{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  .epi{width:44px;height:44px;min-height:0;padding:6px;border-radius:12px;background:#0c0a0e;box-shadow:0 3px 0 var(--shade);color:#8d8494;font-size:11px;font-weight:800}
+  .epi img{width:100%;height:100%;image-rendering:pixelated;display:block}
   .ep input{width:22px;height:22px;margin-top:2px;accent-color:var(--acc)}
   .ep b{display:block;font-weight:700}
   .saved{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -205,6 +207,7 @@ main{padding:24px 0 60px}
       <input id="podName" type="text">
       <label for="podTarget">Where it goes</label>
       <select id="podTarget"></select>
+      <label class="check"><input id="podMatch" type="checkbox" checked> Give each episode its own pixel icon, matched to its title (tap an icon to try another)</label>
       <label class="check"><input id="podOffline" type="checkbox" checked> Download episodes so they play without Wi-Fi (slower: about a minute per episode)</label>
       <label class="check"><input id="podSave" type="checkbox" checked> Remember this show so I can refresh it with the newest episodes later</label>
       <div class="row" style="margin-top:18px"><button id="podGo" type="button">Make playlist</button></div>
@@ -771,10 +774,55 @@ function showEpisodes(eps, show, heading, name) {
   $('podPickTitle').textContent = heading;
   $('podName').value = name.slice(0, 60);
   $('podSave').closest('label').classList.toggle('hidden', !show);
-  $('podEps').innerHTML = eps.map((e, i) => `<label class="ep"><input type="checkbox" data-i="${i}" ${i < 10 ? 'checked' : ''}><span><b>${esc(e.trackName)}</b><span class="mute small">${show ? '' : esc(e.collectionName) + ' · '}${new Date(e.releaseDate).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round((e.trackTimeMillis || 0) / 60000)} min</span></span></label>`).join('');
+  $('podEps').innerHTML = eps.map((e, i) => `<label class="ep"><input type="checkbox" data-i="${i}" ${i < 10 ? 'checked' : ''}><span><b>${esc(e.trackName)}</b><span class="mute small">${show ? '' : esc(e.collectionName) + ' · '}${new Date(e.releaseDate).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })} · ${Math.round((e.trackTimeMillis || 0) / 60000)} min</span></span><button type="button" class="epi" data-i="${i}" aria-label="Icon for this episode. Tap for another."></button></label>`).join('');
   $('podPick').classList.remove('hidden'); msg('podMsg', ''); countPicked();
   $('podPick').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  fillEpisodeIcons();
 }
+
+/* Episode icons: match words in each title to Yoto's public pixel icons */
+const STOP = new Set('the a an and or of to in on for with is are was were why how what who whom when where which do does did can could would should will you your we our us it its from at by about this that these those kids kid curious episode ep part day every be been as into out up not new all some more most very just than then there their they them my me i he she his her has have had get got make made one two three ask asks answer answers question questions daily podcast show story stories learn'.split(' '));
+const stem = w => w.replace(/'s$/, '').replace(/ies$/, 'y').replace(/(ses|xes|ches|shes|oes)$/, m => m.slice(0, -2)).replace(/([^s])s$/, '$1');
+let iconIdx = null;
+async function iconIndex() {
+  publicIcons ??= (await api('/media/displayIcons/user/yoto')).displayIcons || [];
+  iconIdx ??= publicIcons.map(ic => ({ ic, title: stem((ic.title || '').toLowerCase().trim()), words: new Set([ic.title, ...(ic.publicTags || [])].join(' ').toLowerCase().split(/[^a-z]+/).filter(Boolean).map(stem)) }));
+  return iconIdx;
+}
+function matchIcons(title, idx) {
+  const ws = [...new Set(String(title).toLowerCase().split(/[^a-z']+/).map(stem).filter(w => w.length > 2 && !STOP.has(w)))];
+  const scored = [];
+  for (const it of idx) {
+    let s = 0;
+    for (const w of ws) if (it.words.has(w)) s += 2 + w.length / 10 + (it.title === w ? 2 : 0);
+    if (s > 0) scored.push([s, it.ic]);
+  }
+  return scored.sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[1]);
+}
+async function fillEpisodeIcons() {
+  const on = $('podMatch').checked;
+  document.querySelectorAll('#podEps .epi').forEach(b => b.classList.toggle('hidden', !on));
+  if (!on) return;
+  try {
+    const idx = await iconIndex();
+    podEps.forEach(e => { if (!e._cands) { e._cands = matchIcons(e.trackName, idx); e._k = 0; } });
+    document.querySelectorAll('#podEps .epi').forEach(b => drawEpIcon(b, podEps[+b.dataset.i]));
+  } catch { document.querySelectorAll('#podEps .epi').forEach(b => b.classList.add('hidden')); }
+}
+function drawEpIcon(b, e) {
+  const ic = e._cands?.[e._k];
+  b.innerHTML = ic ? `<img alt="" src="${esc(ic.url)}">` : '<span>art</span>';
+  b.title = ic ? ic.title : 'Show artwork';
+}
+$('podEps').addEventListener('click', e => {
+  const b = e.target.closest('.epi'); if (!b) return;
+  e.preventDefault();
+  const ep = podEps[+b.dataset.i]; if (!ep?._cands) return;
+  ep._k = (ep._k + 1) % (ep._cands.length + 1); // the extra step means "use the show artwork"
+  drawEpIcon(b, ep);
+});
+$('podMatch').addEventListener('change', fillEpisodeIcons);
+const chosenIcon = e => { const ic = e._cands?.[e._k]; return ic ? 'yoto:#' + ic.mediaId : null; };
 const podBoxes = () => [...$('podEps').querySelectorAll('input')];
 function countPicked() { const n = podBoxes().filter(b => b.checked).length; $('podCount').textContent = n + ' picked'; $('podGo').disabled = !n; }
 function setPicked(idx) { const s = new Set(idx); podBoxes().forEach((b, i) => b.checked = s.has(i)); countPicked(); }
@@ -792,7 +840,7 @@ async function artworkCover(url) {
 function episodeChapters(eps, icon, got = {}) {
   return eps.map((e, i) => {
     const n = String(i + 1), ext = (e.episodeFileExtension || 'mp3').toLowerCase();
-    const display = { icon16x16: icon }, t = got[e.episodeUrl], info = t?.transcodedInfo || {};
+    const display = { icon16x16: e._icon || icon }, t = got[e.episodeUrl], info = t?.transcodedInfo || {};
     const track = t
       ? { trackUrl: 'yoto:#' + t.transcodedSha256, type: 'audio', format: info.format, duration: info.duration, fileSize: info.fileSize, channels: info.channels }
       : { trackUrl: e.episodeUrl, type: 'stream', format: ext === 'm4a' ? 'x-m4a' : ext === 'aac' ? 'aac' : 'mp3', duration: Math.round((e.trackTimeMillis || 0) / 1000), fileSize: 0 };
@@ -846,11 +894,12 @@ async function podMake() {
     msg('podMsg', 'Making the icon and cover…');
     const [icon, cover] = art ? await Promise.all([artworkIcon(art.replace('600x600', '160x160')), artworkCover(art)]) : [DEFAULT_ICON, null];
     msg('podMsg', 'Saving the playlist…');
-    const offline = $('podOffline').checked;
+    const offline = $('podOffline').checked, match = $('podMatch').checked;
+    picked.forEach(e => { e._icon = match ? chosenIcon(e) : null; });
     const { cardId, note } = await writePodcastCard({ cardId: target, title, eps: picked, icon, cover, offline, out: 'podMsg' });
     if (podShow && $('podSave').checked && cardId) {
       const saved = store.get('yoto_pod_saved', {});
-      saved[cardId] = { title, show: podShow.collectionName, collectionId: podShow.collectionId, count: picked.length, icon, cover, offline, updated: Date.now() };
+      saved[cardId] = { title, show: podShow.collectionName, collectionId: podShow.collectionId, count: picked.length, icon, cover, offline, match, updated: Date.now() };
       store.set('yoto_pod_saved', saved); renderSaved();
     }
     await loadCards().catch(() => {});
@@ -872,6 +921,7 @@ $('podSaved').addEventListener('click', async e => {
   b.disabled = true; msg('podSavedMsg', `Getting the newest episodes of ${s.show}…`);
   try {
     const { eps } = await lookupEpisodes(s.collectionId, Math.max(s.count + 5, 20));
+    if (s.match) { try { const idx = await iconIndex(); eps.forEach(e => { const m = matchIcons(e.trackName, idx)[0]; e._icon = m ? 'yoto:#' + m.mediaId : null; }); } catch {} }
     if (!eps.length) throw new Error('No episodes came back. Try again later.');
     const { note } = await writePodcastCard({ cardId: id, title: s.title, eps: eps.slice(0, s.count), icon: s.icon, cover: s.cover, offline: !!s.offline, out: 'podSavedMsg' });
     s.updated = Date.now(); store.set('yoto_pod_saved', saved); renderSaved();
