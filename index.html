@@ -116,7 +116,7 @@ main{padding:24px 0 60px}
           <div class="row" style="flex-wrap:nowrap"><input id="iconQ" type="text" placeholder="e.g. dinosaur, moon, grandma" aria-label="Search pictures"><button id="iconGo" type="button">Search</button></div>
           <div class="row" id="mineRow" style="margin-top:8px"><button class="ghost" id="iconMine" type="button">My uploaded icons</button></div>
           <div class="icons" id="iconGrid"></div>
-          <p class="mute small hidden" id="webNote">Openly licensed images from Openverse. Pick one, then zoom and adjust it like a photo.</p>
+          <p class="mute small hidden" id="webNote">Free images from Wikimedia Commons. Pick one, then zoom and adjust it like a photo.</p>
         </div>
         <div id="pTools" class="hidden">
           <div class="row" style="margin:14px 0 4px"><img id="crop" alt="Your photo"><span class="mute small">Zoom and move until the face fills the square.</span></div>
@@ -395,11 +395,14 @@ async function iconSearch() {
       msg('pMsg', hits.length ? `${hits.length} Yoto icon${hits.length > 1 ? 's' : ''}${hits.length > 120 ? ' (showing 120)' : ''}.` : '');
     } else {
       if (!q) return msg('pMsg', '');
-      const r = await fetch('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q, page_size: 30, mature: 'false' }));
-      if (!r.ok) throw new Error('Image search is busy (' + r.status + '). Try again in a minute.');
-      const res = (await r.json()).results || [];
-      iconGrid(res.map(x => ({ title: x.title || '', url: x.thumbnail, thumb: x.thumbnail, full: x.url })), false);
-      msg('pMsg', '');
+      const r = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
+        action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: 'filetype:bitmap ' + q,
+        gsrnamespace: 6, gsrlimit: 40, prop: 'imageinfo', iiprop: 'url|mime', iiurlwidth: 640 }));
+      if (!r.ok) throw new Error('Image search didn’t answer (' + r.status + '). Try again in a minute.');
+      const pages = Object.values((await r.json()).query?.pages || {}).sort((a, b) => a.index - b.index);
+      const res = pages.map(p => ({ p, ii: p.imageinfo?.[0] })).filter(x => x.ii?.thumburl && /jpeg|png|webp/.test(x.ii.mime || ''));
+      iconGrid(res.map(({ p, ii }) => ({ title: p.title.replace(/^File:|\.\w+$/g, ''), url: ii.thumburl, thumb: ii.thumburl, full: ii.thumburl })), false);
+      msg('pMsg', res.length ? '' : 'No pictures found. Try a simpler word.');
     }
   } catch (e) { msg('pMsg', e.message, true); }
 }
