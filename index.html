@@ -106,6 +106,8 @@ main{padding:24px 0 60px}
         <div class="seg" id="pSrc">
           <button type="button" data-s="photo" aria-pressed="true">My photo</button>
           <button type="button" data-s="yoto" aria-pressed="false">Yoto icons</button>
+          <button type="button" data-s="emoji" aria-pressed="false">Emoji</button>
+          <button type="button" data-s="ai" aria-pressed="false">Make from a word</button>
           <button type="button" data-s="web" aria-pressed="false">Search images</button>
         </div>
         <div id="srcPhoto" style="margin-top:12px">
@@ -116,7 +118,7 @@ main{padding:24px 0 60px}
           <div class="row" style="flex-wrap:nowrap"><input id="iconQ" type="text" placeholder="e.g. dinosaur, moon, grandma" aria-label="Search pictures"><button id="iconGo" type="button">Search</button></div>
           <div class="row" id="mineRow" style="margin-top:8px"><button class="ghost" id="iconMine" type="button">My uploaded icons</button></div>
           <div class="icons" id="iconGrid"></div>
-          <p class="mute small hidden" id="webNote">Free images from Wikimedia Commons. Pick one, then zoom and adjust it like a photo.</p>
+          <p class="mute small hidden" id="webNote"></p>
         </div>
         <div id="pTools" class="hidden">
           <div class="row" style="margin:14px 0 4px"><img id="crop" alt="Your photo"><span class="mute small">Zoom and move until the face fills the square.</span></div>
@@ -345,7 +347,9 @@ async function saveCard(card) {
 }
 
 /* ---------- Pixel art ---------- */
-let photo = null, photoFile = null, photoUrl = null, pick = null, pSrc = 'photo', publicIcons = null;
+let photo = null, photoFile = null, photoUrl = null, pick = null, pSrc = 'photo', publicIcons = null, emojiList = null, aiHistory = [];
+// Twemoji file names drop the FE0F variation selector unless the emoji is a ZWJ sequence.
+const twemoji = hex => { let h = hex.toLowerCase(); if (!h.includes('200d')) h = h.replace(/-fe0f/g, ''); return `https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/72x72/${h}.png`; };
 const setPick = p => { pick = p; $('pApply').disabled = !p || !$('pCard').value; };
 function showLed(imgUrl) {
   $('led').classList.toggle('hidden', !!imgUrl); $('ledImg').classList.toggle('hidden', !imgUrl);
@@ -368,19 +372,28 @@ function setSrc(s) {
   pSrc = s;
   $('pSrc').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s));
   $('srcPhoto').classList.toggle('hidden', s !== 'photo'); $('srcSearch').classList.toggle('hidden', s === 'photo');
-  $('mineRow').classList.toggle('hidden', s !== 'yoto'); $('webNote').classList.toggle('hidden', s !== 'web');
-  $('iconQ').placeholder = s === 'yoto' ? 'e.g. dinosaur, moon, rocket' : 'e.g. grandma knitting, volcano';
+  $('mineRow').classList.toggle('hidden', s !== 'yoto');
+  const notes = {
+    web: 'Free images from Wikimedia Commons. Pick one, then zoom and adjust it like a photo.',
+    emoji: 'Twemoji emoji. Bold, simple shapes that shrink well to 16×16.',
+    ai: 'An AI draws pixel art of your word (free Pollinations service). Each tap makes a new version. Wait about 15 seconds between tries.'
+  };
+  $('webNote').textContent = notes[s] || ''; $('webNote').classList.toggle('hidden', !notes[s]);
+  $('iconQ').placeholder = { yoto: 'e.g. dinosaur, moon, rocket', emoji: 'e.g. bed, bear, rocket', ai: 'e.g. sleepy owl, fire truck' }[s] || 'e.g. grandma knitting, volcano';
+  $('iconGo').textContent = s === 'ai' ? 'Draw it' : 'Search';
+  aiHistory = [];
   $('iconGrid').textContent = ''; $('pTools').classList.add('hidden'); setPick(null); showLed(null); photo = null; drawLed(null);
 }
 function iconGrid(items, pixel) {
-  $('iconGrid').innerHTML = items.map((it, i) => `<button type="button" data-i="${i}" aria-pressed="false" aria-label="${esc(it.title)}" title="${esc(it.title)}"><img class="${pixel ? 'px' : ''}" alt="" loading="lazy" src="${esc(it.url)}"></button>`).join('')
+  $('iconGrid').innerHTML = items.map((it, i) => `<button type="button" data-i="${i}" aria-pressed="false" aria-label="${esc(it.title)}" title="${esc(it.title)}"><img class="${pixel || it.crisp ? 'px' : ''}" alt="" loading="lazy" ${pixel ? '' : 'crossorigin="anonymous"'} src="${esc(it.url)}"></button>`).join('')
     || '<p class="mute">Nothing found. Try another word.</p>';
   $('iconGrid').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     $('iconGrid').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
     const it = items[+b.dataset.i];
     if (pixel) { $('pTools').classList.add('hidden'); photo = null; showLed(it.url); setPick({ ref: 'yoto:#' + it.mediaId }); msg('pMsg', it.title ? `Picked “${it.title}”.` : ''); }
-    else loadImageUrl(it.full, it.thumb);
+    else if (it.img) usePhoto(it.img, it.url, it.full, it.opts);
+    else loadImageUrl(it.full, it.thumb, it.opts);
   };
 }
 async function iconSearch() {
@@ -393,6 +406,24 @@ async function iconSearch() {
       const hits = publicIcons.filter(ic => words.every(w => [ic.title, ...(ic.publicTags || [])].join(' ').toLowerCase().includes(w)));
       iconGrid(hits.slice(0, 120), true);
       msg('pMsg', hits.length ? `${hits.length} Yoto icon${hits.length > 1 ? 's' : ''}${hits.length > 120 ? ' (showing 120)' : ''}.` : '');
+    } else if (pSrc === 'emoji') {
+      if (!q) return msg('pMsg', '');
+      if (!emojiList) {
+        const r = await fetch('https://cdn.jsdelivr.net/npm/emojibase-data@15.3.2/en/compact.json');
+        if (!r.ok) throw new Error('Couldn’t load the emoji list (' + r.status + ').');
+        emojiList = (await r.json()).filter(e => e.hexcode && e.group !== 2);
+      }
+      const words = q.split(/\s+/).filter(Boolean);
+      const hits = emojiList.filter(e => words.every(w => [e.annotation, ...(e.tags || [])].join(' ').toLowerCase().includes(w))).slice(0, 80);
+      iconGrid(hits.map(e => { const u = twemoji(e.hexcode); return { title: e.annotation, url: u, thumb: u, full: null, opts: { zoom: 1, py: 0 } }; }), false);
+      msg('pMsg', hits.length ? '' : 'No emoji found. Try a simpler word.');
+    } else if (pSrc === 'ai') {
+      if (!q) return msg('pMsg', '');
+      const prompt = `pixel art icon of ${q}, 16x16 sprite, bold simple shapes, few bright colors, thick dark outline, centered, filling the frame, plain black background, no text`;
+      const u = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?' + new URLSearchParams({ width: 256, height: 256, nologo: 'true', seed: Math.floor(Math.random() * 1e9) });
+      $('iconGo').disabled = true; setTimeout(() => { $('iconGo').disabled = false; }, 15000);
+      msg('pMsg', 'Drawing… this usually takes 10–30 seconds.');
+      loadImageUrl(u, u, { zoom: 1, py: 0, ai: true, title: q });
     } else {
       if (!q) return msg('pMsg', '');
       const r = await fetch('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
@@ -411,11 +442,30 @@ async function showMine() {
   try { const mine = ((await api('/media/displayIcons/user/me')).displayIcons || []).reverse(); iconGrid(mine.map(m => ({ ...m, title: m.title || 'My icon' })), true); msg('pMsg', mine.length ? '' : 'You haven’t uploaded any icons yet.'); }
   catch (e) { msg('pMsg', e.message, true); }
 }
-function loadImageUrl(full, thumb) {
-  msg('pMsg', 'Loading picture…');
+function usePhoto(img, shown, full, opts = {}) {
+  photo = img; photoFile = null; photoUrl = full; $('crop').src = shown; $('pTools').classList.remove('hidden');
+  $('zoom').value = opts.zoom ?? 1.2; $('py').value = opts.py ?? 0; $('px').value = 0;
+  msg('pMsg', opts.ai ? 'Here it is. Adjust it, tap “Draw it” for another version, or put it on the card.' : '');
+  showLed(null); drawPortrait(); setPick({ pixels: true });
+}
+function loadImageUrl(full, thumb, opts = {}) {
+  if (!opts.ai) msg('pMsg', 'Loading picture…');
   const img = new Image(); img.crossOrigin = 'anonymous';
-  img.onload = () => { photo = img; photoFile = null; photoUrl = full; $('crop').src = thumb; $('pTools').classList.remove('hidden'); $('zoom').value = 1.2; $('py').value = 0; msg('pMsg', ''); showLed(null); drawPortrait(); setPick({ pixels: true }); };
-  img.onerror = () => msg('pMsg', 'That picture can’t be used here. Try another one.', true);
+  img.onload = () => {
+    let shown = thumb;
+    if (opts.ai) {
+      // Keep the drawing in memory so earlier versions can be picked again without asking the service twice.
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      c.getContext('2d').drawImage(img, 0, 0, 128, 128);
+      try { shown = c.toDataURL('image/png'); } catch {}
+      aiHistory.unshift({ title: opts.title || '', url: shown, img, full, crisp: true, opts });
+      aiHistory = aiHistory.slice(0, 12);
+      iconGrid(aiHistory, false);
+      $('iconGrid').querySelector('button')?.setAttribute('aria-pressed', 'true');
+    }
+    usePhoto(img, shown, full, opts);
+  };
+  img.onerror = () => msg('pMsg', opts.ai ? 'The drawing service is busy or blocked. Wait 15 seconds and tap “Draw it” again.' : 'That picture can’t be used here. Try another one.', true);
   img.src = thumb;
 }
 const px16 = document.createElement('canvas'); px16.width = px16.height = 16;
@@ -482,13 +532,15 @@ async function applyPortrait() {
       ref = 'yoto:#' + icon.displayIcon.mediaId;
     }
     let coverUrl = null;
-    if (pick.pixels && where === 'all' && $('pCover').checked) {
+    if (pick.pixels && where === 'all' && $('pCover').checked && (photoFile || photoUrl)) {
       msg('pMsg', 'Uploading the cover picture…');
       const q = { autoconvert: 'true', coverType: 'default' };
-      const cov = photoFile
-        ? await api('/media/coverImage/user/me/upload?' + new URLSearchParams(q), { method: 'POST', headers: { 'Content-Type': photoFile.type || 'image/jpeg' }, body: photoFile })
-        : await api('/media/coverImage/user/me/upload?' + new URLSearchParams({ ...q, imageUrl: photoUrl }), { method: 'POST' });
-      coverUrl = cov.coverImage.mediaUrl;
+      try {
+        const cov = photoFile
+          ? await api('/media/coverImage/user/me/upload?' + new URLSearchParams(q), { method: 'POST', headers: { 'Content-Type': photoFile.type || 'image/jpeg' }, body: photoFile })
+          : await api('/media/coverImage/user/me/upload?' + new URLSearchParams({ ...q, imageUrl: photoUrl }), { method: 'POST' });
+        coverUrl = cov.coverImage.mediaUrl;
+      } catch { /* the icon still goes on; only the cover is skipped */ }
     }
     msg('pMsg', 'Updating the card…');
     const card = await getCard(cardId), chs = card.content?.chapters || [];
