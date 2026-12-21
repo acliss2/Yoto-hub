@@ -44,7 +44,7 @@ nav a[aria-current]{background:var(--bg);color:var(--ink)}
   <div class="wrap">
     <h1>Yoto <span>family hub</span></h1>
     <nav id="tabs" class="hidden">
-      <a href="#portrait">Pixel portraits</a>
+      <a href="#portrait">Pixel art</a>
       <a href="#pod">Podcast card</a>
       <a href="#story">Story drop</a>
       <a href="#log">Listening log</a>
@@ -85,19 +85,39 @@ main{padding:24px 0 60px}
 #crop{width:96px;height:96px;border-radius:16px;object-fit:cover;background:var(--line)}
 .check{display:flex;gap:10px;align-items:center;margin-top:12px;font-weight:600}
 .check input{width:22px;height:22px;accent-color:var(--acc)}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:12px;max-height:340px;overflow-y:auto}
+.icons button{padding:0;min-height:0;aspect-ratio:1;border-radius:12px;background:#0b0b0d;border:3px solid transparent;overflow:hidden}
+.icons button[aria-pressed=true]{border-color:var(--acc)}
+.icons img{width:100%;height:100%;object-fit:cover;display:block}
+.icons .px{image-rendering:pixelated;object-fit:contain;padding:8px}
 </style>
 <main id="app" class="wrap hidden">
 
   <section id="portrait" class="panel">
     <div class="grid2">
       <div class="card">
-        <h2>Pixel portrait</h2>
-        <p class="mute">Turn a photo into a 16×16 icon for a grandparent's card. Their face lights up on the player whenever the card plays.</p>
+        <h2>Pixel art</h2>
+        <p class="mute">Put a 16×16 picture on a whole card, one chapter, or a single track. It lights up on the player while that part plays.</p>
         <label for="pCard">Card</label>
         <select id="pCard"></select>
-        <label for="pPhoto">Photo</label>
-        <label class="drop" id="pDrop" for="pPhoto"><b>Choose or drop a photo</b><br><span class="mute small">A close-up of the face works best</span></label>
-        <input id="pPhoto" type="file" accept="image/*" class="hidden">
+        <label for="pWhere">Which part</label>
+        <select id="pWhere"><option value="all">Whole card</option></select>
+        <label>Picture from</label>
+        <div class="seg" id="pSrc">
+          <button type="button" data-s="photo" aria-pressed="true">My photo</button>
+          <button type="button" data-s="yoto" aria-pressed="false">Yoto icons</button>
+          <button type="button" data-s="web" aria-pressed="false">Search images</button>
+        </div>
+        <div id="srcPhoto" style="margin-top:12px">
+          <label class="drop" id="pDrop" for="pPhoto"><b>Choose or drop a photo</b><br><span class="mute small">For a face, a close-up works best</span></label>
+          <input id="pPhoto" type="file" accept="image/*" class="hidden">
+        </div>
+        <div id="srcSearch" class="hidden" style="margin-top:12px">
+          <div class="row" style="flex-wrap:nowrap"><input id="iconQ" type="text" placeholder="e.g. dinosaur, moon, grandma" aria-label="Search pictures"><button id="iconGo" type="button">Search</button></div>
+          <div class="row" id="mineRow" style="margin-top:8px"><button class="ghost" id="iconMine" type="button">My uploaded icons</button></div>
+          <div class="icons" id="iconGrid"></div>
+          <p class="mute small hidden" id="webNote">Openly licensed images from Openverse. Pick one, then zoom and adjust it like a photo.</p>
+        </div>
         <div id="pTools" class="hidden">
           <div class="row" style="margin:14px 0 4px"><img id="crop" alt="Your photo"><span class="mute small">Zoom and move until the face fills the square.</span></div>
           <div class="slider"><span>Zoom</span><input id="zoom" type="range" min="1" max="4" step="0.05" value="1.6"></div>
@@ -106,13 +126,14 @@ main{padding:24px 0 60px}
           <div class="slider"><span>Brightness</span><input id="bri" type="range" min="-60" max="60" step="1" value="10"></div>
           <div class="slider"><span>Contrast</span><input id="con" type="range" min="0" max="100" step="1" value="35"></div>
           <div class="slider"><span>Color pop</span><input id="sat" type="range" min="0" max="100" step="1" value="40"></div>
-          <label class="check"><input id="pCover" type="checkbox" checked> Also use the photo as the card's cover in the app</label>
-          <div class="row" style="margin-top:18px"><button id="pApply" type="button">Put portrait on card</button></div>
+          <label class="check" id="pCoverRow"><input id="pCover" type="checkbox" checked> Also use the photo as the card's cover in the app</label>
         </div>
+        <div class="row" style="margin-top:18px"><button id="pApply" type="button" disabled>Put it on the card</button></div>
         <p class="status" id="pMsg" role="status"></p>
       </div>
       <div class="card" style="display:flex;flex-direction:column;justify-content:center;gap:12px">
         <canvas id="led" class="led" width="640" height="640" aria-label="Preview of the player's 16 by 16 display"></canvas>
+        <img id="ledImg" class="led hidden" alt="Preview of the chosen icon" style="image-rendering:pixelated;object-fit:contain;padding:36px">
         <p class="mute small" style="text-align:center;margin:0">How it will look on the player's screen. Black pixels stay unlit.</p>
       </div>
     </div>
@@ -323,8 +344,77 @@ async function saveCard(card) {
   return api('/content', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(card) });
 }
 
-/* ---------- Pixel portrait ---------- */
-let photo = null, photoFile = null;
+/* ---------- Pixel art ---------- */
+let photo = null, photoFile = null, photoUrl = null, pick = null, pSrc = 'photo', publicIcons = null;
+const setPick = p => { pick = p; $('pApply').disabled = !p || !$('pCard').value; };
+function showLed(imgUrl) {
+  $('led').classList.toggle('hidden', !!imgUrl); $('ledImg').classList.toggle('hidden', !imgUrl);
+  if (imgUrl) $('ledImg').src = imgUrl;
+}
+async function loadWhere() {
+  const s = $('pWhere'); s.textContent = ''; s.add(new Option('Whole card', 'all'));
+  const id = $('pCard').value; setPick(pick); if (!id) return;
+  try {
+    const card = await getCard(id);
+    (card.content?.chapters || []).forEach((ch, ci) => {
+      s.add(new Option(`Chapter ${ci + 1}: ${ch.title || ''}`, 'c:' + ci));
+      if ((ch.tracks || []).length > 1) ch.tracks.forEach((t, ti) => s.add(new Option(`   ↳ Track ${ti + 1}: ${t.title || ''}`, `t:${ci}:${ti}`)));
+    });
+  } catch (e) { msg('pMsg', e.message, true); }
+  syncCover();
+}
+function syncCover() { $('pCoverRow').classList.toggle('hidden', $('pWhere').value !== 'all'); }
+function setSrc(s) {
+  pSrc = s;
+  $('pSrc').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === s));
+  $('srcPhoto').classList.toggle('hidden', s !== 'photo'); $('srcSearch').classList.toggle('hidden', s === 'photo');
+  $('mineRow').classList.toggle('hidden', s !== 'yoto'); $('webNote').classList.toggle('hidden', s !== 'web');
+  $('iconQ').placeholder = s === 'yoto' ? 'e.g. dinosaur, moon, rocket' : 'e.g. grandma knitting, volcano';
+  $('iconGrid').textContent = ''; $('pTools').classList.add('hidden'); setPick(null); showLed(null); photo = null; drawLed(null);
+}
+function iconGrid(items, pixel) {
+  $('iconGrid').innerHTML = items.map((it, i) => `<button type="button" data-i="${i}" aria-pressed="false" aria-label="${esc(it.title)}" title="${esc(it.title)}"><img class="${pixel ? 'px' : ''}" alt="" loading="lazy" src="${esc(it.url)}"></button>`).join('')
+    || '<p class="mute">Nothing found. Try another word.</p>';
+  $('iconGrid').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('iconGrid').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    const it = items[+b.dataset.i];
+    if (pixel) { $('pTools').classList.add('hidden'); photo = null; showLed(it.url); setPick({ ref: 'yoto:#' + it.mediaId }); msg('pMsg', it.title ? `Picked “${it.title}”.` : ''); }
+    else loadImageUrl(it.full, it.thumb);
+  };
+}
+async function iconSearch() {
+  const q = $('iconQ').value.trim().toLowerCase();
+  msg('pMsg', 'Searching…');
+  try {
+    if (pSrc === 'yoto') {
+      publicIcons ??= (await api('/media/displayIcons/user/yoto')).displayIcons || [];
+      const words = q.split(/\s+/).filter(Boolean);
+      const hits = publicIcons.filter(ic => words.every(w => [ic.title, ...(ic.publicTags || [])].join(' ').toLowerCase().includes(w)));
+      iconGrid(hits.slice(0, 120), true);
+      msg('pMsg', hits.length ? `${hits.length} Yoto icon${hits.length > 1 ? 's' : ''}${hits.length > 120 ? ' (showing 120)' : ''}.` : '');
+    } else {
+      if (!q) return msg('pMsg', '');
+      const r = await fetch('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q, page_size: 30, mature: 'false' }));
+      if (!r.ok) throw new Error('Image search is busy (' + r.status + '). Try again in a minute.');
+      const res = (await r.json()).results || [];
+      iconGrid(res.map(x => ({ title: x.title || '', url: x.thumbnail, thumb: x.thumbnail, full: x.url })), false);
+      msg('pMsg', '');
+    }
+  } catch (e) { msg('pMsg', e.message, true); }
+}
+async function showMine() {
+  msg('pMsg', 'Loading your icons…');
+  try { const mine = ((await api('/media/displayIcons/user/me')).displayIcons || []).reverse(); iconGrid(mine.map(m => ({ ...m, title: m.title || 'My icon' })), true); msg('pMsg', mine.length ? '' : 'You haven’t uploaded any icons yet.'); }
+  catch (e) { msg('pMsg', e.message, true); }
+}
+function loadImageUrl(full, thumb) {
+  msg('pMsg', 'Loading picture…');
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => { photo = img; photoFile = null; photoUrl = full; $('crop').src = thumb; $('pTools').classList.remove('hidden'); $('zoom').value = 1.2; $('py').value = 0; msg('pMsg', ''); showLed(null); drawPortrait(); setPick({ pixels: true }); };
+  img.onerror = () => msg('pMsg', 'That picture can’t be used here. Try another one.', true);
+  img.src = thumb;
+}
 const px16 = document.createElement('canvas'); px16.width = px16.height = 16;
 const mid = document.createElement('canvas'); mid.width = mid.height = 64;
 function loadPhoto(file) {
@@ -332,7 +422,7 @@ function loadPhoto(file) {
   photoFile = file;
   const url = URL.createObjectURL(file);
   const img = new Image();
-  img.onload = () => { photo = img; $('crop').src = url; $('pTools').classList.remove('hidden'); msg('pMsg', ''); drawPortrait(); };
+  img.onload = () => { photo = img; photoUrl = null; $('crop').src = url; $('pTools').classList.remove('hidden'); msg('pMsg', ''); showLed(null); drawPortrait(); setPick({ pixels: true }); };
   img.onerror = () => msg('pMsg', 'Couldn’t open that photo. Try a JPEG or PNG.', true);
   img.src = url;
 }
@@ -368,33 +458,46 @@ function drawLed(data) {
   }
 }
 async function applyPortrait() {
-  const cardId = $('pCard').value;
-  if (!cardId || !photo) return;
+  const cardId = $('pCard').value, where = $('pWhere').value;
+  if (!cardId || !pick) return;
   $('pApply').disabled = true;
   try {
-    msg('pMsg', 'Uploading the icon…');
-    const blob = await new Promise(r => px16.toBlob(r, 'image/png'));
-    const icon = await api('/media/displayIcons/user/me/upload?' + new URLSearchParams({ autoConvert: 'false', filename: 'portrait-' + Date.now() }), { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob });
-    const ref = 'yoto:#' + icon.displayIcon.mediaId;
+    let ref = pick.ref;
+    if (!ref) {
+      msg('pMsg', 'Uploading the icon…');
+      const blob = await new Promise(r => px16.toBlob(r, 'image/png'));
+      const icon = await api('/media/displayIcons/user/me/upload?' + new URLSearchParams({ autoConvert: 'false', filename: 'pixel-' + Date.now() }), { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob });
+      ref = 'yoto:#' + icon.displayIcon.mediaId;
+    }
     let coverUrl = null;
-    if ($('pCover').checked) {
-      msg('pMsg', 'Uploading the cover photo…');
-      const cov = await api('/media/coverImage/user/me/upload?' + new URLSearchParams({ autoconvert: 'true', coverType: 'default' }), { method: 'POST', headers: { 'Content-Type': photoFile.type || 'image/jpeg' }, body: photoFile });
+    if (pick.pixels && where === 'all' && $('pCover').checked) {
+      msg('pMsg', 'Uploading the cover picture…');
+      const q = { autoconvert: 'true', coverType: 'default' };
+      const cov = photoFile
+        ? await api('/media/coverImage/user/me/upload?' + new URLSearchParams(q), { method: 'POST', headers: { 'Content-Type': photoFile.type || 'image/jpeg' }, body: photoFile })
+        : await api('/media/coverImage/user/me/upload?' + new URLSearchParams({ ...q, imageUrl: photoUrl }), { method: 'POST' });
       coverUrl = cov.coverImage.mediaUrl;
     }
     msg('pMsg', 'Updating the card…');
-    const card = await getCard(cardId);
-    for (const ch of card.content?.chapters || []) {
-      ch.display = { ...(ch.display || {}), icon16x16: ref };
-      for (const t of ch.tracks || []) t.display = { ...(t.display || {}), icon16x16: ref };
-    }
+    const card = await getCard(cardId), chs = card.content?.chapters || [];
+    const setIcon = o => { o.display = { ...(o.display || {}), icon16x16: ref }; };
+    let label = 'the whole card';
+    if (where === 'all') { chs.forEach(ch => { setIcon(ch); (ch.tracks || []).forEach(setIcon); }); }
+    else if (where.startsWith('c:')) { const ch = chs[+where.slice(2)]; if (!ch) throw new Error('That chapter is gone. Pick the card again.'); setIcon(ch); (ch.tracks || []).forEach(setIcon); label = `“${ch.title}”`; }
+    else { const [, ci, ti] = where.split(':').map(Number), ch = chs[ci], t = ch?.tracks?.[ti]; if (!t) throw new Error('That track is gone. Pick the card again.'); setIcon(t); label = `“${t.title}”`; }
     if (coverUrl) { card.metadata ??= {}; card.metadata.cover = { ...(card.metadata.cover || {}), imageL: coverUrl }; }
     await saveCard(card);
-    const icons = store.get('yoto_card_icons', {}); icons[cardId] = ref; store.set('yoto_card_icons', icons);
-    msg('pMsg', `Done! “${card.title}” now shows the portrait. Take the card out and put it back in to see it.`);
+    if (where === 'all') { const icons = store.get('yoto_card_icons', {}); icons[cardId] = ref; store.set('yoto_card_icons', icons); }
+    msg('pMsg', `Done! The picture is on ${label} in “${card.title}”. Take the card out and put it back in to see it.`);
   } catch (e) { msg('pMsg', e.message, true); }
   $('pApply').disabled = false;
 }
+$('pCard').addEventListener('change', loadWhere);
+$('pWhere').addEventListener('change', syncCover);
+$('pSrc').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSrc(b.dataset.s); });
+$('iconGo').addEventListener('click', iconSearch);
+$('iconQ').addEventListener('keydown', e => { if (e.key === 'Enter') iconSearch(); });
+$('iconMine').addEventListener('click', showMine);
 
 /* ---------- Story drop ---------- */
 let audioFiles = [];
@@ -793,7 +896,7 @@ async function boot() {
   if (!clientId || !store.get('yoto_tokens', null)) { $('setup').classList.remove('hidden'); return; }
   $('app').classList.remove('hidden'); $('tabs').classList.remove('hidden');
   route(); renderDash(); renderSaved();
-  loadCards().catch(e => { msg('pMsg', e.message, true); msg('sMsg', e.message, true); });
+  loadCards().then(loadWhere).catch(e => { msg('pMsg', e.message, true); msg('sMsg', e.message, true); });
   startLog();
 }
 boot();

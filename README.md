@@ -2,7 +2,7 @@
 
 A single-page web app for your Yoto account:
 
-- **Pixel portraits**: turn a photo into a 16×16 icon (and optional cover) for a card.
+- **Pixel art**: put a 16×16 icon on a whole card, one chapter, or a single track. Make it from your own photo, pick from Yoto's library of pixel icons, or search openly licensed images (Openverse) and pixelate one.
 - **Podcast card**: search for a show (or a topic, across all shows), pick about 10 episodes, and make a streaming playlist. Put it on a blank card, or replace a card's contents. Shows you save can be refreshed with their newest episodes in one tap.
 - **Story drop**: add voice memos or audio files to the end of a card as new chapters.
 - **Listening log**: live view of each player, plus a dashboard of what gets played and when. Export to CSV.
