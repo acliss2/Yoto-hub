@@ -248,7 +248,7 @@ main{padding:24px 0 60px}
       <input id="podName" type="text">
       <label for="podTarget">Where it goes</label>
       <select id="podTarget"></select>
-      <label class="check"><input id="podMatch" type="checkbox" checked> Give each episode its own pixel icon, matched to its title (tap an icon to try another)</label>
+      <label class="check"><input id="podMatch" type="checkbox" checked> Give each episode its own icon from its title: a Yoto pixel icon first, then an emoji, otherwise Yoto’s default (tap an icon to try another)</label>
       <label class="check"><input id="podOffline" type="checkbox" checked> Download episodes so they play without Wi-Fi (slower: about a minute per episode)</label>
       <label class="check"><input id="podSave" type="checkbox" checked> Remember this show so I can refresh it with the newest episodes later</label>
       <div class="row" style="margin-top:18px"><button id="podGo" type="button">Make playlist</button></div>
@@ -667,14 +667,10 @@ async function iconSearch() {
       msg('pMsg', hits.length ? `${hits.length} Yoto icon${hits.length > 1 ? 's' : ''}${hits.length > 120 ? ' (showing 120)' : ''}.` : '');
     } else if (pSrc === 'emoji') {
       if (!q) return msg('pMsg', '');
-      if (!emojiList) {
-        const r = await fetch('https://cdn.jsdelivr.net/npm/emojibase-data@15.3.2/en/compact.json');
-        if (!r.ok) throw new Error('Couldn’t load the emoji list (' + r.status + ').');
-        emojiList = (await r.json()).filter(e => e.hexcode && e.group !== 2);
-      }
+      await loadEmoji();
       const words = q.split(/\s+/).filter(Boolean);
-      const hits = emojiList.filter(e => words.every(w => [e.annotation, ...(e.tags || [])].join(' ').toLowerCase().includes(w))).slice(0, 80);
-      iconGrid(hits.map(e => { const u = twemoji(e.hexcode); return { title: e.annotation, url: u, thumb: u, full: null, opts: { zoom: 1, py: 0 } }; }), false);
+      const hits = emojiList.filter(e => words.every(w => [e.label, ...(e.tags || [])].join(' ').toLowerCase().includes(w))).slice(0, 80);
+      iconGrid(hits.map(e => { const u = twemoji(e.hexcode); return { title: e.label, url: u, thumb: u, full: null, opts: { zoom: 1, py: 0 } }; }), false);
       msg('pMsg', hits.length ? '' : 'No emoji found. Try a simpler word.');
     } else if (pSrc === 'ai') {
       if (!q) return msg('pMsg', '');
@@ -947,30 +943,72 @@ function matchIcons(title, idx) {
   }
   return scored.sort((a, b) => b[0] - a[0]).slice(0, 8).map(x => x[1]);
 }
+async function loadEmoji() {
+  if (emojiList) return emojiList;
+  const r = await fetch('https://cdn.jsdelivr.net/npm/emojibase-data@15.3.2/en/compact.json');
+  if (!r.ok) throw new Error('Couldn’t load the emoji list (' + r.status + ').');
+  emojiList = (await r.json()).filter(e => e.hexcode && e.group !== 2);
+  return emojiList;
+}
+let emojiIdx = null;
+function matchEmoji(title) {
+  emojiIdx ??= (emojiList || []).map(e => ({ e, name: stem((e.label || '').toLowerCase()), label: new Set((e.label || '').toLowerCase().split(/[^a-z]+/).filter(Boolean).map(stem)), words: new Set([e.label, ...(e.tags || [])].join(' ').toLowerCase().split(/[^a-z]+/).filter(Boolean).map(stem)) }));
+  const ws = [...new Set(String(title).toLowerCase().split(/[^a-z']+/).map(stem).filter(w => w.length > 2 && !STOP.has(w)))];
+  const scored = [];
+  for (const it of emojiIdx) {
+    let s = 0;
+    for (const w of ws) if (it.words.has(w)) s += 2 + w.length / 10 + (it.name === w ? 2 : 0) + (it.label.has(w) ? 1.5 : 0);
+    if (it.e.group === 0) s *= 0.6; // faces and smileys only when nothing better fits
+    if (s > 0) scored.push([s, it.e]);
+  }
+  return scored.sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]);
+}
+// Candidates in order: Yoto's pixel icons, then emoji. Past the end means Yoto's default icon.
+async function candidatesFor(title) {
+  let yoto = [], emo = [];
+  try { yoto = matchIcons(title, await iconIndex()).slice(0, 6); } catch {}
+  try { await loadEmoji(); emo = matchEmoji(title); } catch {}
+  return [...yoto.map(ic => ({ kind: 'yoto', title: ic.title, url: ic.url, ref: 'yoto:#' + ic.mediaId })),
+          ...emo.map(e => ({ kind: 'emoji', title: e.label, url: twemoji(e.hexcode), hex: e.hexcode }))];
+}
 async function fillEpisodeIcons() {
   const on = $('podMatch').checked;
   document.querySelectorAll('#podEps .epi').forEach(b => b.classList.toggle('hidden', !on));
   if (!on) return;
-  try {
-    const idx = await iconIndex();
-    podEps.forEach(e => { if (!e._cands) { e._cands = matchIcons(e.trackName, idx); e._k = 0; } });
-    document.querySelectorAll('#podEps .epi').forEach(b => drawEpIcon(b, podEps[+b.dataset.i]));
-  } catch { document.querySelectorAll('#podEps .epi').forEach(b => b.classList.add('hidden')); }
+  for (const e of podEps) if (!e._cands) { e._cands = await candidatesFor(e.trackName); e._k = 0; }
+  document.querySelectorAll('#podEps .epi').forEach(b => drawEpIcon(b, podEps[+b.dataset.i]));
 }
 function drawEpIcon(b, e) {
-  const ic = e._cands?.[e._k];
-  b.innerHTML = ic ? `<img alt="" src="${esc(ic.url)}">` : '<span>art</span>';
-  b.title = ic ? ic.title : 'Show artwork';
+  const c = e._cands?.[e._k];
+  b.innerHTML = c ? `<img alt="" src="${esc(c.url)}" style="${c.kind === 'emoji' ? 'image-rendering:auto' : ''}">` : '<span>default</span>';
+  b.title = c ? `${c.kind === 'emoji' ? 'Emoji' : 'Yoto icon'}: ${c.title}` : 'Yoto’s default icon';
 }
 $('podEps').addEventListener('click', e => {
   const b = e.target.closest('.epi'); if (!b) return;
   e.preventDefault();
   const ep = podEps[+b.dataset.i]; if (!ep?._cands) return;
-  ep._k = (ep._k + 1) % (ep._cands.length + 1); // the extra step means "use the show artwork"
+  ep._k = (ep._k + 1) % (ep._cands.length + 1); // one step past the end = Yoto's default icon
   drawEpIcon(b, ep);
 });
 $('podMatch').addEventListener('change', fillEpisodeIcons);
-const chosenIcon = e => { const ic = e._cands?.[e._k]; return ic ? 'yoto:#' + ic.mediaId : null; };
+// Turn an emoji into a 16×16 icon on Yoto once, and remember it.
+async function emojiIconRef(hex) {
+  const made = store.get('yoto_emoji_icons', {});
+  if (made[hex]) return made[hex];
+  const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = twemoji(hex); });
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 16, 16); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, 16, 16);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const j = await api('/media/displayIcons/user/me/upload?' + new URLSearchParams({ autoConvert: 'false', filename: 'emoji-' + hex }), { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: blob });
+  made[hex] = 'yoto:#' + j.displayIcon.mediaId; store.set('yoto_emoji_icons', made);
+  return made[hex];
+}
+async function resolveIcon(e) {
+  const c = e._cands?.[e._k];
+  if (!c) return DEFAULT_ICON;
+  if (c.kind === 'yoto') return c.ref;
+  try { return await emojiIconRef(c.hex); } catch { return DEFAULT_ICON; }
+}
 const podBoxes = () => [...$('podEps').querySelectorAll('input')];
 function countPicked() { const n = podBoxes().filter(b => b.checked).length; $('podCount').textContent = n + ' picked'; $('podGo').disabled = !n; }
 function setPicked(idx) { const s = new Set(idx); podBoxes().forEach((b, i) => b.checked = s.has(i)); countPicked(); }
@@ -1043,7 +1081,8 @@ async function podMake() {
     const [icon, cover] = art ? await Promise.all([artworkIcon(art.replace('600x600', '160x160')), artworkCover(art)]) : [DEFAULT_ICON, null];
     msg('podMsg', 'Saving the playlist…');
     const offline = $('podOffline').checked, match = $('podMatch').checked;
-    picked.forEach(e => { e._icon = match ? chosenIcon(e) : null; });
+    if (match) msg('podMsg', 'Preparing episode icons…');
+    for (const e of picked) e._icon = match ? await resolveIcon(e) : null;
     const { cardId, note } = await writePodcastCard({ cardId: target, title, eps: picked, icon, cover, offline, out: 'podMsg' });
     if (podShow && $('podSave').checked && cardId) {
       const saved = store.get('yoto_pod_saved', {});
@@ -1069,7 +1108,7 @@ $('podSaved').addEventListener('click', async e => {
   b.disabled = true; msg('podSavedMsg', `Getting the newest episodes of ${s.show}…`);
   try {
     const { eps } = await lookupEpisodes(s.collectionId, Math.max(s.count + 5, 20));
-    if (s.match) { try { const idx = await iconIndex(); eps.forEach(e => { const m = matchIcons(e.trackName, idx)[0]; e._icon = m ? 'yoto:#' + m.mediaId : null; }); } catch {} }
+    if (s.match) for (const e of eps.slice(0, s.count)) { e._cands = await candidatesFor(e.trackName); e._k = 0; e._icon = await resolveIcon(e); }
     if (!eps.length) throw new Error('No episodes came back. Try again later.');
     const { note } = await writePodcastCard({ cardId: id, title: s.title, eps: eps.slice(0, s.count), icon: s.icon, cover: s.cover, offline: !!s.offline, out: 'podSavedMsg' });
     s.updated = Date.now(); store.set('yoto_pod_saved', saved); renderSaved();
