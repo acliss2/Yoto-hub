@@ -6,6 +6,8 @@ A single-page web app for your Yoto account:
 - **Podcast card**: search for a show (or a topic, across all shows), pick about 10 episodes, and make a streaming playlist. Put it on a blank card, or replace a card's contents. Shows you save can be refreshed with their newest episodes in one tap.
 - **Lesson builder**: pick a topic and age, get short kids’ episodes, record “listen for” and “let’s talk” prompts around each one, build the card, and print a grayscale companion sheet. Lessons can be saved and reopened.
 - **Story drop**: add voice memos or audio files to the end of a card as new chapters.
+- **Remote**: play/pause, chapter skip, stop, volume, sleep timer, night light color, and start any card on each player. Includes a full-screen “Now playing” view for a spare tablet.
+- **Labels**: print grayscale stickers for your cards (card-size, half-size or round), with optional track-list back labels. Print or save as PDF.
 - **Listening log**: live view of each player, plus a dashboard of what gets played and when. Export to CSV.
 
 ## Setup (about 10 minutes)

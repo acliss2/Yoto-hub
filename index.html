@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yoto family hub</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="apple-mobile-web-app-title" content="Yoto Hub">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ff6a45">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -45,7 +52,9 @@ header{padding:22px 0 8px}
 .screen{background:#0c0a0e;border-radius:22px;padding:clamp(8px,2vw,14px);box-shadow:inset 0 0 0 4px #000}
 #marquee{width:100%;height:auto;display:block;aspect-ratio:48/11}
 .brand{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:14px 6px 0}
-.brand h1{font-size:clamp(22px,5vw,30px)}
+.brand{flex-wrap:wrap}
+.brand h1{font-size:clamp(22px,5vw,30px);white-space:nowrap}
+#ver{font-size:12px}
 .brand h1 span{color:var(--tabink);transition:color .3s}
 nav{display:flex;gap:10px;margin-top:14px;overflow-x:auto;padding:4px 2px 10px}
 nav a{flex:none;text-decoration:none;font-weight:900;padding:10px 18px;border-radius:999px;color:var(--ink);background:var(--card);border:2px solid var(--line);box-shadow:0 3px 0 var(--line);display:flex;gap:8px;align-items:center}
@@ -58,15 +67,17 @@ nav a[aria-current] i{background:#241628}
   <div class="wrap">
     <div class="device" aria-hidden="true">
       <span class="knob"></span>
-      <div class="screen"><canvas id="marquee" width="480" height="110"></canvas></div>
+      <div class="screen"><canvas id="marquee" class="mq" width="480" height="110"></canvas></div>
       <span class="knob"></span>
     </div>
-    <div class="brand"><h1>Yoto <span>family hub</span></h1><span class="row" style="gap:8px"><span class="mute small" id="ver">v Dec 21 · 3:25pm</span><button id="out" type="button" class="hidden">Sign out</button></span></div>
+    <div class="brand"><h1>Yoto <span>family hub</span></h1><span class="row" style="gap:8px"><span class="mute small" id="ver">v Dec 24 · 10:40pm</span><button id="out" type="button" class="hidden">Sign out</button></span></div>
     <nav id="tabs" class="hidden">
       <a href="#portrait" style="--c:#4aa8ff"><i></i>Pixel art</a>
       <a href="#pod" style="--c:#34d39e"><i></i>Podcast card</a>
       <a href="#story" style="--c:#ffbe2e"><i></i>Story drop</a>
       <a href="#lesson" style="--c:#ff8fc7"><i></i>Lesson builder</a>
+      <a href="#remote" style="--c:#2ec4d6"><i></i>Remote</a>
+      <a href="#labels" style="--c:#a3e635"><i></i>Labels</a>
       <a href="#log" style="--c:#ff6a45"><i></i>Listening log</a>
       <a href="#howto" style="--c:#c69bff"><i></i>How to</a>
     </nav>
@@ -386,6 +397,67 @@ main{padding:24px 0 60px}
   .seg button{background:var(--card);color:var(--ink);border:2px solid var(--line);padding:6px 16px;min-height:40px;box-shadow:0 3px 0 var(--line)}
   .seg button[aria-pressed=true]{background:var(--tab);color:#241628;border-color:transparent;box-shadow:0 3px 0 rgba(0,0,0,.25)}
   </style>
+  <style>
+  .remotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+  .rtop{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center}
+  .rtop .art{width:64px;aspect-ratio:54/86;border-radius:10px;background:#0c0a0e center/cover no-repeat;display:grid;place-items:center;font:800 26px 'Baloo 2',sans-serif;color:#241628;box-shadow:0 4px 0 var(--shade)}
+  .rtop .np{font-size:19px}
+  .rbtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 4px}
+  .rbtns button{min-height:56px;font-size:22px;padding:0;border-radius:18px}
+  .rbtns .main{background:var(--tab)}
+  .rbtns .ghost{font-size:20px}
+  .remote input[type=range]{width:100%;accent-color:var(--tab);height:32px}
+  .remote .seg button{min-height:38px;padding:4px 12px;font-size:15px}
+  .sw{display:flex;gap:10px;flex-wrap:wrap}
+  .sw button{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;border:3px solid var(--line);box-shadow:0 3px 0 var(--shade)}
+  .sw button[aria-pressed=true]{border-color:var(--ink)}
+  .remote.offline .ctl{opacity:.4;pointer-events:none}
+  .playrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+  </style>
+  <section id="remote" class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:14px">
+      <h2>Remote</h2>
+      <button class="ghost" id="npOpen2" type="button">Now playing screen</button>
+    </div>
+    <div class="remotes" id="remotes"><p class="mute">Looking for your players…</p></div>
+    <p class="status" id="rMsg" role="status"></p>
+    <p class="mute small">Buttons send commands to the player over the internet, so the player has to be on and on Wi-Fi. Chapter skip restarts the card at the next or previous chapter.</p>
+  </section>
+
+  <style>
+  .lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,96px));gap:12px;margin-top:12px;justify-content:start}
+  .lgrid .yc[aria-pressed=true] .art::after{content:'✓';position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--tab);color:#241628;font:900 15px/24px Nunito,sans-serif;text-align:center}
+  .lgrid .yc .art{position:relative}
+  .lgrid .yc{width:auto}
+  .lgrid .yc .art{width:100%}
+  .lopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px}
+  </style>
+  <section id="labels" class="panel">
+    <div class="card" style="max-width:900px">
+      <h2>Card labels</h2>
+      <p class="mute">Print stickers for your cards on plain paper or sticker sheets. Everything prints in grayscale. Cut along the dashed lines.</p>
+      <div class="row" style="justify-content:space-between;margin-top:8px">
+        <b id="lbCount">0 cards picked</b>
+        <span class="row"><button class="ghost" type="button" id="lbAll">Pick all</button><button class="ghost" type="button" id="lbNone">Clear</button></span>
+      </div>
+      <div class="lgrid" id="lbGrid"></div>
+      <div class="lopts">
+        <div><label for="lbSize">Label size</label>
+          <select id="lbSize">
+            <option value="card">Whole card face, 54 × 86 mm (6 per page)</option>
+            <option value="half">Half card, 54 × 43 mm (15 per page)</option>
+            <option value="round">Round sticker, 1.5 in (20 per page)</option>
+          </select></div>
+        <div><label>Include</label>
+          <label class="check" style="margin:4px 0"><input id="lbCover" type="checkbox" checked> Cover art</label>
+          <label class="check" style="margin:4px 0"><input id="lbTitle" type="checkbox" checked> Title</label>
+          <label class="check" style="margin:4px 0"><input id="lbBack" type="checkbox"> A back label with the track list</label></div>
+      </div>
+      <div class="row" style="margin-top:18px"><button id="lbPrint" type="button">Print labels</button><button id="lbPdf" type="button" class="ghost">Save as PDF</button></div>
+      <p class="status" id="lbMsg" role="status"></p>
+    </div>
+  </section>
+
   <section id="log" class="panel">
     <div class="row" style="justify-content:space-between;margin-bottom:14px">
       <h2>Listening log</h2>
@@ -400,6 +472,7 @@ main{padding:24px 0 60px}
           <button type="button" data-d="0" aria-pressed="false">All time</button>
         </div>
         <div class="row">
+          <button class="ghost" id="npOpen" type="button">Now playing screen</button>
           <button class="ghost" id="wake" type="button">Keep screen on</button>
           <button class="ghost" id="csv" type="button">Export CSV</button>
           <button class="ghost" id="clear" type="button">Clear log</button>
@@ -418,6 +491,25 @@ main{padding:24px 0 60px}
   </section>
 </main>
 
+<style>
+#np{position:fixed;inset:0;z-index:50;background:#0c0a0e;color:#f7eef8;display:grid;grid-template-rows:auto minmax(0,1fr);padding:max(16px,env(safe-area-inset-top)) 16px 16px;overflow:auto}
+#np.hidden{display:none}
+#np .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;max-width:900px;width:100%;margin:0 auto}
+#npMarquee{width:100%;height:auto;aspect-ratio:48/11;display:block;border-radius:16px}
+#npClose{background:#241a29;color:#f7eef8;box-shadow:none;width:52px;height:52px;padding:0;font-size:22px}
+#npBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:30px;align-content:center;justify-items:center;max-width:1100px;width:100%;margin:0 auto;padding:24px 0}
+.npc{display:grid;justify-items:center;text-align:center;gap:14px;max-width:420px}
+.npc .art{width:min(62vw,300px);aspect-ratio:54/86;border-radius:28px;background:#241a29 center/cover no-repeat;display:grid;place-items:center;font:800 120px 'Baloo 2',sans-serif;color:#241628;box-shadow:0 14px 0 rgba(0,0,0,.5)}
+.npc.on .art{animation:bob 3s ease-in-out infinite}
+.npc h2{font-size:clamp(26px,5vw,40px)}
+.npc p{margin:0;color:#b9a8bd;font-size:18px;font-weight:700}
+.npc .who{display:inline-flex;gap:8px;align-items:center;background:#241a29;border-radius:999px;padding:6px 14px;font-weight:800}
+</style>
+<div id="np" class="hidden" role="dialog" aria-label="Now playing">
+  <div class="bar"><canvas id="npMarquee" class="mq" width="480" height="110"></canvas><button id="npClose" type="button" aria-label="Close now playing screen">✕</button></div>
+  <div id="npBody"></div>
+</div>
+<div id="sheet"></div>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
@@ -456,15 +548,18 @@ function setMarquee(t) {
   drawMarquee();
 }
 function drawMarquee() {
-  const cv = $('marquee'), g = cv.getContext('2d'), s = cv.width / MW;
   const lit = getComputedStyle(document.documentElement).getPropertyValue('--tab').trim() || '#ff5a36';
-  g.fillStyle = '#0c0a0e'; g.fillRect(0, 0, cv.width, cv.height);
-  for (let x = 0; x < MW; x++) {
-    const col = mCols.length ? mCols[(x + mOff) % mCols.length] : 0;
-    for (let y = 0; y < MH; y++) {
-      const on = y >= 2 && y < 9 && (col >> (y - 2)) & 1;
-      g.fillStyle = on ? lit : '#1d1921';
-      g.beginPath(); g.arc(x * s + s / 2, y * s + s / 2, s * 0.38, 0, Math.PI * 2); g.fill();
+  for (const cv of document.querySelectorAll('canvas.mq')) {
+    if (cv.id === 'npMarquee' && $('np').classList.contains('hidden')) continue;
+    const g = cv.getContext('2d'), s = cv.width / MW;
+    g.fillStyle = '#0c0a0e'; g.fillRect(0, 0, cv.width, cv.height);
+    for (let x = 0; x < MW; x++) {
+      const col = mCols.length ? mCols[(x + mOff) % mCols.length] : 0;
+      for (let y = 0; y < MH; y++) {
+        const on = y >= 2 && y < 9 && (col >> (y - 2)) & 1;
+        g.fillStyle = on ? lit : '#1d1921';
+        g.beginPath(); g.arc(x * s + s / 2, y * s + s / 2, s * 0.38, 0, Math.PI * 2); g.fill();
+      }
     }
   }
 }
@@ -476,6 +571,8 @@ const TABS = {
   log: ['#ff6a45', 'light-dark(#b3361a,#ff8a6e)', 'LISTENING']
 };
 let currentTab = null;
+TABS.remote = ['#2ec4d6', 'light-dark(#0b7a88,#7fe3ef)', 'REMOTE'];
+TABS.labels = ['#a3e635', 'light-dark(#4d7c0f,#c7f27a)', 'LABELS'];
 TABS.lesson = ['#ff8fc7', 'light-dark(#b02a6e,#ffb3d9)', 'LESSON BUILDER'];
 TABS.howto = ['#c69bff', 'light-dark(#6a3fc0,#d8bfff)', 'HOW TO MAKE CARDS'];
 const signedIn = () => !!(clientId && store.get('yoto_tokens', null));
@@ -664,6 +761,7 @@ async function loadCards() {
   cards.forEach(c => { const u = c.metadata?.cover?.imageL; if (u) covers[c.cardId] = u; });
   store.set('yoto_covers', covers);
   ['pCard', 'sCard', 'podTarget', 'lTarget'].forEach(shelf);
+  renderLabelsGrid();
   renderPlayers(); renderDash();
 }
 async function getCard(id) { return (await api('/content/' + encodeURIComponent(id))).card; }
@@ -1372,65 +1470,70 @@ function buildSheet() {
     <div class="act"><h3>Activity</h3><div>${esc(L.act)}</div><div class="box"></div></div>`;
 }
 const homeScreenApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-// Print must be called straight from the tap, or Safari ignores it. Home Screen apps can't print at all, so they get the PDF instead.
-function printSheet() {
-  if (homeScreenApp()) return makePdf().catch(e => msg('lPrintMsg', 'PDF error: ' + (e?.message || e), true));
-  buildSheet();
-  try { window.print(); msg('lPrintMsg', 'If no print window opened, use “Save as PDF”, then Print from the share sheet.'); }
-  catch { makePdf(); }
-}
 const loadScript = src => new Promise((res, rej) => { if ([...document.scripts].some(x => x.src === src)) return res(); const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('Couldn’t load the PDF maker. Check your connection.')); document.head.appendChild(sc); });
-let pdfFile = null;
-async function makePdf() {
+/* Printing and PDFs, shared by the lesson sheet and card labels.
+   cfg: { print, pdf, out (element ids), build() fills #sheet, check() returns a problem or '', name(), pages: true when #sheet holds exact 10-inch pages } */
+function printFlow(cfg) {
+  if (homeScreenApp()) return pdfFlow(cfg);
+  const problem = cfg.check(); if (problem) return msg(cfg.out, problem, true);
+  cfg.build();
+  // Print must be called straight from the tap, or Safari ignores it. Home Screen apps can't print at all, so they get the PDF instead.
+  try { window.print(); msg(cfg.out, 'If no print window opened, use “Save as PDF”, then Print from the share sheet.'); }
+  catch { pdfFlow(cfg); }
+}
+async function pdfFlow(cfg) {
+  const out = cfg.out, btn = $(cfg.pdf);
+  msg(out, 'Starting…');
   // Second tap: hand the finished PDF to the share sheet (Print is in there). Sharing needs a fresh tap, so it can't happen after the slow part.
-  msg('lPrintMsg', 'Starting…');
-  if (pdfFile && $('lPdf').dataset.ready) {
-    const f = pdfFile;
+  if (cfg.file && btn.dataset.ready) {
+    const f = cfg.file;
     let why = 'This browser can’t share files.';
     if (navigator.canShare?.({ files: [f] })) {
-      try { await navigator.share({ files: [f], title: f.name }); msg('lPrintMsg', ''); return; }
-      catch (e) { if (e.name === 'AbortError') { msg('lPrintMsg', ''); return; } why = `Sharing failed (${e.name}).`; }
+      try { await navigator.share({ files: [f], title: f.name }); msg(out, ''); return; }
+      catch (e) { if (e.name === 'AbortError') { msg(out, ''); return; } why = `Sharing failed (${e.name}).`; }
     }
-    // Fallback: a plain link the person taps themselves opens the PDF in iOS's viewer, which has Share → Print.
     const url = URL.createObjectURL(f);
-    $('lPrintMsg').innerHTML = `${esc(why)} <a href="${url}" target="_blank" rel="noopener" style="color:inherit;font-weight:900">Open the PDF</a>, then use Share → Print.`;
+    $(out).innerHTML = `${esc(why)} <a href="${url}" target="_blank" rel="noopener" style="color:inherit;font-weight:900">Open the PDF</a>, then use Share → Print.`;
     return;
   }
-  if (L.eps.length === 0) { msg('lPrintMsg', 'Plan a lesson first, then make its sheet.', true); return; }
-  $('lPdf').disabled = true; $('lPrint').disabled = true;
-  msg('lPrintMsg', 'Making the PDF… (loading the PDF maker)');
+  const problem = cfg.check(); if (problem) return msg(out, problem, true);
+  btn.disabled = true; $(cfg.print).disabled = true;
+  msg(out, 'Making the PDF… (loading the PDF maker)');
   const sh = $('sheet');
   try {
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-    msg('lPrintMsg', 'Making the PDF… (drawing the page)');
-    buildSheet();
+    msg(out, 'Making the PDF… (drawing the page)');
+    await cfg.build();
     Object.assign(sh.style, { display: 'block', position: 'fixed', left: '-10000px', top: '0', width: '720px', background: '#fff' });
-    await Promise.all([...sh.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 3000); })));
-    let canvas;
+    await Promise.all([...sh.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; setTimeout(r, 4000); })));
+    let canvas, lostImages = false;
     try { canvas = await html2canvas(sh, { scale: 2, backgroundColor: '#fff', useCORS: true }); }
-    catch { sh.querySelectorAll('img').forEach(im => im.remove()); canvas = await html2canvas(sh, { scale: 2, backgroundColor: '#fff' }); }
+    catch { sh.querySelectorAll('img').forEach(im => im.remove()); lostImages = true; canvas = await html2canvas(sh, { scale: 2, backgroundColor: '#fff' }); }
     const { jsPDF } = window.jspdf, pdf = new jsPDF({ unit: 'pt', format: 'letter' });
-    const pw = 612, ph = 792, m = 36, w = pw - 2 * m, pageH = Math.floor((ph - 2 * m) * canvas.width / w);
-    if (canvas.height <= pageH * 1.4) {
-      // Close to one page: shrink to fit so the activity box isn't split.
+    const pw = 612, ph = 792, m = 36, w = pw - 2 * m, pageH = Math.round((ph - 2 * m) * canvas.width / w);
+    if (!cfg.pages && canvas.height <= pageH * 1.4) {
+      // Close to one page: shrink to fit so nothing is split.
       const k = Math.min(1, pageH / canvas.height), iw = w * k;
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', m + (w - iw) / 2, m, iw, canvas.height * w / canvas.width * k);
-    } else for (let y = 0, first = true; y < canvas.height; y += pageH, first = false) {
+    } else for (let y = 0, first = true; y < canvas.height - 4; y += pageH, first = false) {
       const part = document.createElement('canvas'); part.width = canvas.width; part.height = Math.min(pageH, canvas.height - y);
       part.getContext('2d').drawImage(canvas, 0, y, canvas.width, part.height, 0, 0, canvas.width, part.height);
       if (!first) pdf.addPage();
       pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', m, m, w, part.height * w / canvas.width);
     }
-    const name = ($('lName').value.trim() || cap(L.topic) + ' lesson').replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Lesson';
-    pdfFile = new File([pdf.output('blob')], name + ' sheet.pdf', { type: 'application/pdf' });
-    $('lPdf').dataset.ready = '1'; $('lPdf').textContent = 'Share / print PDF';
-    msg('lPrintMsg', 'PDF ready. Tap “Share / print PDF”, then choose Print (or save it to Files).');
-  } catch (e) { msg('lPrintMsg', 'Couldn’t make the PDF: ' + (e?.message || e?.name || String(e)), true); }
-  finally { sh.removeAttribute('style'); $('lPdf').disabled = false; $('lPrint').disabled = false; }
+    const name = cfg.name().replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Yoto';
+    cfg.file = new File([pdf.output('blob')], name + '.pdf', { type: 'application/pdf' });
+    btn.dataset.ready = '1'; btn.textContent = 'Share / print PDF';
+    msg(out, 'PDF ready. Tap “Share / print PDF”, then choose Print (or save it to Files).' + (lostImages ? ' (Some pictures couldn’t be added to the PDF. Print from regular Safari to include them.)' : ''));
+  } catch (e) { msg(out, 'Couldn’t make the PDF: ' + (e?.message || e?.name || String(e)), true); }
+  finally { sh.removeAttribute('style'); btn.disabled = false; $(cfg.print).disabled = false; }
 }
-// Any edit makes the next PDF fresh.
-function stalePdf() { pdfFile = null; delete $('lPdf').dataset.ready; $('lPdf').textContent = 'Save as PDF'; }
+function stalePdfFor(cfg) { cfg.file = null; delete $(cfg.pdf).dataset.ready; $(cfg.pdf).textContent = 'Save as PDF'; }
+const LESSON_PDF = { print: 'lPrint', pdf: 'lPdf', out: 'lPrintMsg', build: () => buildSheet(),
+  check: () => L.eps.length ? '' : 'Plan a lesson first, then make its sheet.',
+  name: () => ($('lName').value.trim() || cap(L.topic) + ' lesson') + ' sheet' };
+function stalePdf() { stalePdfFor(LESSON_PDF); }
 function lessonSnapshot() {
   const keep = ['trackId', 'trackName', 'episodeUrl', 'trackTimeMillis', 'episodeFileExtension', 'artworkUrl600', 'collectionName', 'releaseDate', 'genres', 'primaryGenreName', '_k'];
   return { id: Date.now(), title: $('lName').value.trim() || cap(L.topic) + ' lesson', topic: L.topic, age: L.age,
@@ -1469,14 +1572,220 @@ $('lAge').addEventListener('change', ageNote);
 $('lRes').addEventListener('change', lessonCount);
 $('lUse').addEventListener('click', lessonUse);
 $('lGo').addEventListener('click', buildLesson);
-$('lPrint').addEventListener('click', printSheet);
-$('lPdf').addEventListener('click', () => makePdf().catch(e => msg('lPrintMsg', 'PDF error: ' + (e?.message || e), true)));
-const showErr = m => { if (location.hash === '#lesson' && $('lPrintMsg')) msg('lPrintMsg', 'Page error: ' + m, true); };
+$('lPrint').addEventListener('click', () => printFlow(LESSON_PDF));
+$('lPdf').addEventListener('click', () => pdfFlow(LESSON_PDF).catch(e => msg('lPrintMsg', 'PDF error: ' + (e?.message || e), true)));
+const showErr = m => { const box = { '#lesson': 'lPrintMsg', '#labels': 'lbMsg', '#remote': 'rMsg' }[location.hash]; if (box && $(box)) msg(box, 'Page error: ' + m, true); };
 addEventListener('error', e => showErr(e.message || 'unknown'));
 addEventListener('unhandledrejection', e => showErr(e.reason?.message || String(e.reason)));
 ['lQs', 'lAct', 'lName', 'lOutline'].forEach(id => $(id).addEventListener('input', stalePdf));
 $('lOutline').addEventListener('click', e => { if (e.target.closest('[data-mv],[data-rm],[data-ic]')) stalePdf(); });
 $('lTarget').addEventListener('change', () => { lArm = false; $('lGo').textContent = 'Build the lesson card'; });
+
+/* ---------- Remote ---------- */
+const NIGHT = [['Off', [0, 0, 0], '#2a2430'], ['Warm', [255, 150, 60], '#ff963c'], ['Red', [255, 40, 30], '#ff281e'], ['Pink', [255, 80, 160], '#ff50a0'], ['Green', [40, 220, 90], '#28dc5a'], ['Blue', [40, 120, 255], '#2878ff'], ['Purple', [150, 70, 255], '#9646ff']];
+const SLEEPS = [0, 10, 20, 30, 45, 60];
+const chapterCache = {};
+// Yoto's docs write command topics with a leading slash; their working sample leaves it off. Send both so either form reaches the player.
+function cmd(id, path, payload) {
+  const cl = clients[id];
+  if (!cl?.connected) { msg('rMsg', `${nameOf(id)} isn’t connected right now. Is it on and on Wi-Fi?`, true); return false; }
+  const body = payload == null ? '' : JSON.stringify(payload);
+  for (const t of [`device/${id}/command/${path}`, `/device/${id}/command/${path}`]) cl.publish(t, body);
+  setTimeout(() => { try { cl.publish(`device/${id}/command/events`, ''); } catch {} }, 900);
+  return true;
+}
+let remoteKey = '';
+function renderRemote() {
+  const box = $('remotes'); if (!box) return;
+  if (!devices.length) return;
+  const key = devices.map(d => d.deviceId).join();
+  if (key !== remoteKey) {
+    remoteKey = key;
+    box.innerHTML = devices.map(d => `<div class="card remote" data-d="${esc(d.deviceId)}">
+      <div class="rtop"><div class="art" data-art></div><div><h3 style="font-size:16px"><span class="dot" data-dot></span>${esc(d.name || 'Player')}</h3><div class="np" data-title></div><div class="mute small" data-sub></div></div></div>
+      <div class="ctl">
+        <div class="rbtns">
+          <button type="button" class="ghost" data-a="prev" aria-label="Previous chapter">⏮&#xFE0E;</button>
+          <button type="button" class="main" data-a="toggle" aria-label="Play or pause">▶&#xFE0E;</button>
+          <button type="button" class="ghost" data-a="next" aria-label="Next chapter">⏭&#xFE0E;</button>
+          <button type="button" class="ghost" data-a="stop" aria-label="Stop">⏹&#xFE0E;</button>
+        </div>
+        <label>Volume <span class="mute" data-volv></span></label>
+        <input type="range" min="0" max="100" step="1" value="50" data-vol aria-label="Volume for ${esc(d.name || 'player')}">
+        <label>Sleep timer</label>
+        <div class="seg">${SLEEPS.map(m => `<button type="button" data-sleep="${m}" aria-pressed="false">${m ? m + ' min' : 'Off'}</button>`).join('')}</div>
+        <label>Night light</label>
+        <div class="sw">${NIGHT.map((n, i) => `<button type="button" data-nl="${i}" aria-pressed="false" aria-label="Night light ${n[0]}" title="${n[0]}" style="background:${n[2]}"></button>`).join('')}</div>
+        <label>Play a card</label>
+        <div class="playrow"><select data-pick aria-label="Card to play"></select><button type="button" data-a="play">Play</button></div>
+      </div></div>`).join('');
+  }
+  box.querySelectorAll('[data-pick]').forEach(sel => {
+    if (sel.options.length === cards.length) return;
+    const was = sel.value; sel.textContent = '';
+    cards.forEach(c => sel.add(new Option(c.title || c.cardId, c.cardId)));
+    if (was) sel.value = was;
+  });
+  for (const d of devices) {
+    const el = box.querySelector(`[data-d="${CSS.escape(d.deviceId)}"]`); if (!el) continue;
+    const Lv = live[d.deviceId] || { st: {}, status: {} }, st = Lv.st, ss = Lv.status;
+    const playing = st.playbackStatus === 'playing', paused = st.playbackStatus === 'paused';
+    const online = !!clients[d.deviceId]?.connected && d.online !== false;
+    el.classList.toggle('offline', !online);
+    el.querySelector('[data-dot]').classList.toggle('on', playing);
+    el.querySelector('[data-title]').textContent = !online ? 'Offline' : playing || paused ? cardTitle(st) : 'Not playing';
+    el.querySelector('[data-sub]').textContent = [playing || paused ? (paused ? 'Paused · ' : '') + (st.chapterTitle || st.trackTitle || '') : '', ss.batteryLevel != null ? ss.batteryLevel + '% battery' : ''].filter(Boolean).join(' · ');
+    const art = el.querySelector('[data-art]');
+    if ((playing || paused) && st.cardId) setArt(art, covers[st.cardId], cardTitle(st)); else { art.style.backgroundImage = ''; art.style.backgroundColor = '#0c0a0e'; art.textContent = ''; }
+    el.querySelector('[data-a="toggle"]').innerHTML = playing ? '⏸&#xFE0E;' : '▶&#xFE0E;';
+    const vol = el.querySelector('[data-vol]'), v = ss.volume ?? null;
+    if (v != null && document.activeElement !== vol && !vol.dataset.busy) vol.value = v;
+    el.querySelector('[data-volv]').textContent = vol.value + '%';
+  }
+}
+function stepChapter(id, dir) {
+  const st = live[id]?.st || {};
+  if (!st.cardId) return msg('rMsg', 'Nothing is playing on that player.', true);
+  const keys = chapterCache[st.cardId], cur = String(st.chapterKey ?? '');
+  let next;
+  if (keys?.length) { const i = keys.indexOf(cur); next = keys[Math.max(0, Math.min(keys.length - 1, (i < 0 ? 0 : i) + dir))]; }
+  else { const n = parseInt(cur, 10); if (isNaN(n)) return msg('rMsg', 'This card doesn’t say which chapter it’s on, so it can’t skip.', true); next = String(Math.max(1, n + dir)).padStart(cur.length || 2, '0'); }
+  if (next === cur) return msg('rMsg', dir > 0 ? 'Already on the last chapter.' : 'Already on the first chapter.');
+  if (cmd(id, 'card/start', { uri: 'https://yoto.io/' + st.cardId, chapterKey: next })) msg('rMsg', `${dir > 0 ? 'Next' : 'Previous'} chapter on ${nameOf(id)}.`);
+}
+async function cacheChapters(cid) {
+  if (!cid || chapterCache[cid] || !cards.some(c => c.cardId === cid)) return;
+  chapterCache[cid] = [];
+  try { chapterCache[cid] = ((await getCard(cid)).content?.chapters || []).map(ch => String(ch.key)); } catch { delete chapterCache[cid]; }
+}
+$('remotes').addEventListener('click', e => {
+  const b = e.target.closest('button'), el = e.target.closest('[data-d]'); if (!b || !el) return;
+  const id = el.dataset.d, st = live[id]?.st || {};
+  const a = b.dataset.a;
+  if (a === 'toggle') {
+    if (st.playbackStatus === 'playing') { if (cmd(id, 'card/pause')) msg('rMsg', `Paused ${nameOf(id)}.`); }
+    else if (st.cardId) { if (cmd(id, 'card/resume')) msg('rMsg', `Playing on ${nameOf(id)}.`); }
+    else msg('rMsg', 'No card to resume. Pick one under “Play a card”.', true);
+  } else if (a === 'prev' || a === 'next') { cacheChapters(st.cardId); stepChapter(id, a === 'next' ? 1 : -1); }
+  else if (a === 'stop') { if (cmd(id, 'card/stop')) msg('rMsg', `Stopped ${nameOf(id)}.`); }
+  else if (a === 'play') {
+    const cid = el.querySelector('[data-pick]').value; if (!cid) return;
+    if (cmd(id, 'card/start', { uri: 'https://yoto.io/' + cid })) { msg('rMsg', `Starting “${titles[cid] || 'card'}” on ${nameOf(id)}…`); cacheChapters(cid); }
+  } else if (b.dataset.sleep != null) {
+    const m = +b.dataset.sleep;
+    if (cmd(id, 'sleep-timer/set', { seconds: m * 60 })) { b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); msg('rMsg', m ? `Sleep timer: ${m} minutes on ${nameOf(id)}.` : `Sleep timer off on ${nameOf(id)}.`); }
+  } else if (b.dataset.nl != null) {
+    const [nm, [r, g, bl]] = NIGHT[+b.dataset.nl];
+    if (cmd(id, 'ambients', { r, g, b: bl })) { cmd(id, 'ambients/set', { r, g, b: bl }); b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); msg('rMsg', `Night light ${nm.toLowerCase()} on ${nameOf(id)}.`); }
+  }
+});
+$('remotes').addEventListener('input', e => { const v = e.target.closest('[data-vol]'); if (v) { v.dataset.busy = '1'; v.closest('.remote').querySelector('[data-volv]').textContent = v.value + '%'; } });
+$('remotes').addEventListener('change', e => {
+  const v = e.target.closest('[data-vol]'); if (!v) return;
+  const id = v.closest('[data-d]').dataset.d;
+  if (cmd(id, 'volume/set', { volume: +v.value })) msg('rMsg', `Volume ${v.value}% on ${nameOf(id)}.`);
+  setTimeout(() => { delete v.dataset.busy; }, 3000);
+});
+
+/* ---------- Now playing screen ---------- */
+let npLock = null;
+async function openNP() {
+  $('np').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  try { await document.documentElement.requestFullscreen?.(); } catch {}
+  try { npLock = await navigator.wakeLock?.request('screen'); } catch {}
+  mText = ''; updateMarquee(); updateNP();
+}
+function closeNP() {
+  $('np').classList.add('hidden'); document.body.style.overflow = '';
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+  try { npLock?.release(); } catch {} npLock = null;
+}
+function updateNP() {
+  if ($('np').classList.contains('hidden')) return;
+  const playing = devices.filter(d => live[d.deviceId]?.st?.playbackStatus === 'playing');
+  $('npBody').innerHTML = playing.length
+    ? playing.map(d => { const st = live[d.deviceId].st; return `<div class="npc on"><div class="art" data-cid="${esc(st.cardId || '')}" data-label="${esc(cardTitle(st))}"></div><h2>${esc(cardTitle(st))}</h2><p>${esc(st.chapterTitle || st.trackTitle || '')}</p><span class="who"><span class="dot on"></span>${esc(d.name || 'Player')}</span></div>`; }).join('')
+    : `<div class="npc"><div class="art" style="font-size:90px;color:#4a4052">♪</div><h2>Pop in a card!</h2><p>${devices.length ? 'Nothing is playing right now.' : 'Looking for your players…'}</p></div>`;
+  $('npBody').querySelectorAll('.art[data-cid]').forEach(a => setArt(a, covers[a.dataset.cid], a.dataset.label));
+}
+['npOpen', 'npOpen2'].forEach(id => $(id).addEventListener('click', openNP));
+$('npClose').addEventListener('click', closeNP);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('np').classList.contains('hidden')) closeNP(); });
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && !$('np').classList.contains('hidden') && !npLock) { try { npLock = await navigator.wakeLock?.request('screen'); } catch {} } });
+
+/* ---------- Card labels ---------- */
+const LB = { picked: new Set(store.get('yoto_label_pick', [])), tracks: {} };
+const LB_SIZES = { card: { w: 204, h: 325, cols: 3, rows: 2, gap: 14, lines: 20, r: 14 }, half: { w: 204, h: 163, cols: 3, rows: 5, gap: 14, lines: 8, r: 12 }, round: { w: 144, h: 144, cols: 4, rows: 5, gap: 24, lines: 4, r: 72 } };
+function renderLabelsGrid() {
+  const g = $('lbGrid'); if (!g) return;
+  g.innerHTML = cards.length ? cards.map(c => `<button type="button" class="yc" data-id="${esc(c.cardId)}" aria-pressed="${LB.picked.has(c.cardId)}"><span class="art"></span><span class="t">${esc(c.title || c.cardId)}</span></button>`).join('') : '<p class="mute">No Make Your Own cards yet.</p>';
+  g.querySelectorAll('.yc').forEach(b => setArt(b.querySelector('.art'), covers[b.dataset.id], titles[b.dataset.id] || '?'));
+  lbCount();
+}
+function lbCount() {
+  const n = [...LB.picked].filter(id => cards.some(c => c.cardId === id)).length;
+  $('lbCount').textContent = `${n} card${n === 1 ? '' : 's'} picked`;
+  store.set('yoto_label_pick', [...LB.picked]); stalePdfFor(LABEL_PDF);
+  if ($('lbBack').checked) prefetchTracks();
+}
+async function prefetchTracks() {
+  const need = [...LB.picked].filter(id => cards.some(c => c.cardId === id) && !LB.tracks[id]);
+  if (!need.length) return;
+  msg('lbMsg', 'Getting track lists…');
+  for (const id of need) { try { LB.tracks[id] = ((await getCard(id)).content?.chapters || []).map(ch => ch.title || ''); } catch { LB.tracks[id] = []; } }
+  msg('lbMsg', 'Track lists ready.');
+}
+function buildLabels() {
+  const S = LB_SIZES[$('lbSize').value], showCover = $('lbCover').checked, showTitle = $('lbTitle').checked, back = $('lbBack').checked;
+  const ids = cards.filter(c => LB.picked.has(c.cardId)).map(c => c.cardId);
+  const items = [];
+  for (const id of ids) { items.push({ id, back: false }); if (back) items.push({ id, back: true }); }
+  const per = S.cols * S.rows, pages = [];
+  for (let i = 0; i < items.length; i += per) pages.push(items.slice(i, i + per));
+  const round = $('lbSize').value === 'round';
+  const label = it => {
+    const t = titles[it.id] || 'Card', cov = covers[it.id];
+    if (it.back) {
+      const list = (LB.tracks[it.id] || []).filter(Boolean), extra = list.length - S.lines;
+      return `<div class="lb back"><b>${esc(t)}</b><ol>${list.slice(0, extra > 0 ? S.lines - 1 : S.lines).map(x => `<li>${esc(x)}</li>`).join('')}${extra > 0 ? `<li class="more">…and ${extra + 1} more</li>` : ''}</ol></div>`;
+    }
+    if (showCover && cov) return `<div class="lb"><img alt="" crossorigin="anonymous" src="${esc(cov)}">${showTitle ? `<div class="t">${esc(t)}</div>` : ''}</div>`;
+    return `<div class="lb plain"><div class="big">${esc(t)}</div></div>`;
+  };
+  $('sheet').innerHTML = `<style>
+    #sheet{font:14px/1.3 Nunito,system-ui,sans-serif;color:#000}
+    #sheet .lp{width:720px;height:960px;display:grid;grid-template-columns:repeat(${S.cols},${S.w}px);grid-auto-rows:${S.h}px;gap:${S.gap}px;justify-content:center;align-content:start;break-after:page;overflow:hidden;padding-top:4px}
+    #sheet .lp:last-child{break-after:auto}
+    #sheet .lb{border:1.5px dashed #888;border-radius:${S.r}px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+    #sheet .lb img{width:100%;flex:1;min-height:0;object-fit:cover;filter:grayscale(1) contrast(1.08);display:block}
+    #sheet .lb .t{padding:${round ? '4px 14px 14px' : '6px 8px 8px'};font:800 ${round ? 12 : 15}px/1.1 'Baloo 2',Nunito,sans-serif;text-align:center;overflow:hidden;max-height:${round ? 40 : 52}px}
+    #sheet .lb.plain{display:grid;place-items:center;padding:14px;text-align:center}
+    #sheet .lb .big{font:800 ${round ? 18 : 24}px/1.1 'Baloo 2',Nunito,sans-serif}
+    #sheet .lb.back{padding:${round ? '22px 18px' : '10px 12px'};${round ? 'text-align:center;' : ''}}
+    #sheet .lb.back b{font:800 ${round ? 12 : 14}px/1.1 'Baloo 2',Nunito,sans-serif;display:block;margin-bottom:4px}
+    #sheet .lb.back ol{margin:0;padding-left:0;font-size:${round ? 9 : 10.5}px;line-height:1.3;list-style-position:inside}
+    #sheet .lb.back li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #sheet .more{list-style:none;color:#555}
+    @page{margin:0.5in}</style>` + pages.map(p => `<div class="lp">${p.map(label).join('')}</div>`).join('');
+}
+const LABEL_PDF = { print: 'lbPrint', pdf: 'lbPdf', out: 'lbMsg', pages: true, build: buildLabels,
+  check: () => {
+    const ids = [...LB.picked].filter(id => cards.some(c => c.cardId === id));
+    if (!ids.length) return 'Pick at least one card first.';
+    if ($('lbBack').checked && ids.some(id => !LB.tracks[id])) { prefetchTracks(); return 'Still getting the track lists. Try again in a moment.'; }
+    return '';
+  },
+  name: () => 'Yoto card labels' };
+$('lbGrid').addEventListener('click', e => {
+  const b = e.target.closest('.yc'); if (!b) return;
+  const id = b.dataset.id; if (LB.picked.has(id)) LB.picked.delete(id); else LB.picked.add(id);
+  b.setAttribute('aria-pressed', LB.picked.has(id)); lbCount();
+});
+$('lbAll').addEventListener('click', () => { cards.forEach(c => LB.picked.add(c.cardId)); renderLabelsGrid(); });
+$('lbNone').addEventListener('click', () => { LB.picked.clear(); renderLabelsGrid(); });
+['lbSize', 'lbCover', 'lbTitle', 'lbBack'].forEach(id => $(id).addEventListener('change', () => { stalePdfFor(LABEL_PDF); if (id === 'lbBack' && $('lbBack').checked) prefetchTracks(); }));
+$('lbPrint').addEventListener('click', () => printFlow(LABEL_PDF));
+$('lbPdf').addEventListener('click', () => pdfFlow(LABEL_PDF).catch(e => msg('lbMsg', 'PDF error: ' + (e?.message || e), true)));
 
 /* ---------- Listening log ---------- */
 let sessions = store.get('yoto_sessions', []);
@@ -1498,6 +1807,7 @@ function onEvents(dev, p) {
   if (L.open && (!playing || L.open.key !== key)) closeSession(dev.deviceId, now);
   if (playing && !L.open) L.open = { key, d: dev.name, cid: st.cardId || '', c: cardTitle(st), t: st.trackTitle || st.chapterTitle || '', s: now };
   if (L.open) L.open.last = now;
+  cacheChapters(st.cardId);
   renderPlayers();
 }
 function onStatus(dev, p) {
@@ -1557,7 +1867,7 @@ function renderPlayers() {
       <div class="mute small">${[batt, vol].filter(Boolean).join(' · ')}</div></div></div>`;
   }).join('');
   $('players').querySelectorAll('.art[data-cid]').forEach(a => { if (a.dataset.cid) setArt(a, covers[a.dataset.cid], a.dataset.label); });
-  updateMarquee();
+  updateMarquee(); renderRemote(); updateNP();
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mins = ms => ms / 60000;
@@ -1606,7 +1916,7 @@ document.addEventListener('visibilitychange', () => { if (wakeLock === null && $
 
 /* ---------- Tabs & wiring ---------- */
 function route() {
-  const id = ['portrait', 'pod', 'lesson', 'story', 'log', 'howto'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'portrait';
+  const id = ['portrait', 'pod', 'lesson', 'story', 'remote', 'labels', 'log', 'howto'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'portrait';
   const on = signedIn();
   document.querySelectorAll('#app .panel').forEach(p => p.classList.toggle('hidden', p.id !== id));
   $('howto').classList.toggle('hidden', id !== 'howto');
@@ -1677,6 +1987,5 @@ async function boot() {
 boot();
 }
 </script>
-<div id="sheet"></div>
 </body>
 </html>
